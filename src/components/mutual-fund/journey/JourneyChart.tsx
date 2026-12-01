@@ -10,8 +10,8 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { formatCurrency, formatIndianAmount } from "@/helpers/formatters";
-import { formatDisplayDate } from "@/helpers/dates";
+import { formatCurrency, formatIndianAmount } from "@/utils/formatters";
+import { formatDisplayDate } from "@/utils/dates";
 import type {
   JourneyChartProps,
   JourneyChartTooltipProps,
@@ -145,6 +145,7 @@ export default function JourneyChart({
       <div className="w-full h-[310px] sm:h-[370px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
+            key={`journey-chart-${points.length}-${points[0]?.date || ""}-${points[points.length - 1]?.date || ""}`}
             data={points}
             margin={{ top: 15, right: 20, left: 10, bottom: 15 }}
           >
@@ -182,6 +183,9 @@ export default function JourneyChart({
               name="Net Investment"
               stroke="#38bdf8"
               strokeWidth={2.5}
+              isAnimationActive={true}
+              animationDuration={1200}
+              animationEasing="ease-out"
               dot={{
                 r: 3,
                 fill: "#38bdf8",
@@ -203,6 +207,9 @@ export default function JourneyChart({
               name="Current Value"
               stroke="#10b981"
               strokeWidth={2.8}
+              isAnimationActive={true}
+              animationDuration={1200}
+              animationEasing="ease-out"
               dot={{
                 r: 3.5,
                 fill: "#10b981",

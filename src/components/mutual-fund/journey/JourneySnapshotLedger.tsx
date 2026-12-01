@@ -16,7 +16,7 @@ import {
   Layers,
   LayoutGrid,
 } from "lucide-react";
-import { formatCurrency } from "@/helpers/formatters";
+import { formatCurrency } from "@/utils/formatters";
 import {
   buildJourneyLedgerCardItems,
   computeJourneyLedgerSummary,

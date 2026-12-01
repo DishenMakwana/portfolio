@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Calendar } from "lucide-react";
-import { formatDisplayDate } from "@/helpers/dates";
+import { formatDisplayDate } from "@/utils/dates";
 import { JOURNEY_TIMEFRAME_OPTIONS } from "@/types/journey";
 import type {
   JourneyFilterToolbarProps,
   JourneyTimeframeFilter,
 } from "@/types/journey";
-import JourneyCustomDateModal from "./JourneyCustomDateModal";
+
+const JourneyCustomDateModal = dynamic(
+  () => import("./JourneyCustomDateModal"),
+  { ssr: false }
+);
 
 export default function JourneyFilterToolbar({
   activeFilter,
@@ -59,15 +64,17 @@ export default function JourneyFilterToolbar({
         );
       })}
 
-      <JourneyCustomDateModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onApply={handleApplyCustom}
-        currentStart={customStartDate}
-        currentEnd={customEndDate}
-        minDate={minDate}
-        maxDate={maxDate}
-      />
+      {isModalOpen && (
+        <JourneyCustomDateModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onApply={handleApplyCustom}
+          currentStart={customStartDate}
+          currentEnd={customEndDate}
+          minDate={minDate}
+          maxDate={maxDate}
+        />
+      )}
     </div>
   );
 }

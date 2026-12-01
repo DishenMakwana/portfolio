@@ -1,7 +1,7 @@
 "use client";
 
 import { Shield, IndianRupee, TrendingUp, TrendingDown } from "lucide-react";
-import { formatCurrency, formatIndianAmount } from "@/helpers/formatters";
+import { formatCurrency, formatIndianAmount } from "@/utils/formatters";
 import type { JourneyHeaderSummaryProps } from "@/types/journey";
 
 export default function JourneyHeaderSummary({
