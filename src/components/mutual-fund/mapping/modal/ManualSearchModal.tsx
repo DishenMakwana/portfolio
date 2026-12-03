@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { X, Search, Loader2 } from "lucide-react";
+import { X, Search, SearchX, Loader2 } from "lucide-react";
 import type { MfSearchResult } from "@/types/mf-api";
 import type { ManualSearchModalProps } from "@/types/mapping";
 
@@ -70,9 +70,14 @@ export default function ManualSearchModal({
               </div>
             ) : searchResults.length === 0 ? (
               <div className="h-full flex items-center justify-center text-slate-500 text-sm">
-                {searchQuery.trim().length < 3
-                  ? "Type at least 3 letters to search"
-                  : "❌ No results found"}
+                {searchQuery.trim().length < 3 ? (
+                  "Type at least 3 letters to search"
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <SearchX size={15} className="text-slate-500" />
+                    <span>No results found</span>
+                  </span>
+                )}
               </div>
             ) : (
               searchResults.map((res: MfSearchResult) => (

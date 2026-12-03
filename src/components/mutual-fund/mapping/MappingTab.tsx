@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "react-hot-toast";
 import {
-  searchMfApiAction,
-  updateSchemeMappingAction,
-  autoMapAllSchemesAction,
-} from "@/actions/portfolio";
+  searchMfApi,
+  updateSchemeMappingApi,
+  autoMapAllSchemesApi,
+} from "@/service/mappingService";
+import { useExternalApiSearch } from "@/hooks/useExternalApiSearch";
 import {
   getCategoryOptions,
   matchCategoryFilter,
@@ -16,21 +18,29 @@ import {
   serializeCategoryFilters,
 } from "@/helpers/holdingsCategory";
 import AutoMapResultsPanel from "./automap/AutoMapResultsPanel";
-import MappingFilterModal from "./modal/MappingFilterModal";
-import ManualSearchModal from "./modal/ManualSearchModal";
 import SchemeListPanel from "./scheme/SchemeListPanel";
 import MappingHeaderPanel from "./MappingHeaderPanel";
 import MappingToolbar from "./MappingToolbar";
 import type { HoldingsCategoryFilters } from "@/types/holdings";
-import {
-  MAPPING_SORT_FIELDS,
-  type MappingTabProps,
-  type MappingStatusFilter,
-  type MappingSortField,
-  type SchemeHoldingFilter,
+import type { SortOrder } from "@/types/tableSort";
+import { MAPPING_SORT_FIELDS } from "@/types/mapping";
+import type {
+  MappingTabProps,
+  MappingStatusFilter,
+  MappingSortField,
+  SchemeHoldingFilter,
+  AutoMapFilterKey,
+  MappingFilterApplyPayload,
 } from "@/types/mapping";
 import type { MfSearchResult } from "@/types/mf-api";
 import type { AutoMapResult } from "@/types/portfolio";
+
+const MappingFilterModal = dynamic(() => import("./modal/MappingFilterModal"), {
+  ssr: false,
+});
+const ManualSearchModal = dynamic(() => import("./modal/ManualSearchModal"), {
+  ssr: false,
+});
 
 export default function MappingTab({ allSchemes }: MappingTabProps) {
   const router = useRouter();
@@ -55,10 +65,9 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
   const rawOrder = searchParams.get("order");
   const initialOrder = (
     rawOrder === "asc" || rawOrder === "desc" ? rawOrder : "asc"
-  ) as "asc" | "desc";
+  ) as SortOrder;
   const initialAutoFilter =
-    (searchParams.get("autoFilter") as
-      "all" | "mapped" | "low_confidence" | "not_found") || "all";
+    (searchParams.get("autoFilter") as AutoMapFilterKey) || "all";
 
   // ── Local Search & Filter State
   const [searchVal, setSearchVal] = useState(initialSearch);
@@ -69,7 +78,7 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
   const [categoryFilters, setCategoryFilters] =
     useState<HoldingsCategoryFilters>(initialCategoryFilters);
   const [sortField, setSortField] = useState<MappingSortField>(initialSort);
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">(initialOrder);
+  const [sortOrder, setSortOrder] = useState<SortOrder>(initialOrder);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -77,9 +86,8 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
     setMounted(true);
   }, []);
 
-  const [autoMapFilter, setAutoMapFilter] = useState<
-    "all" | "mapped" | "low_confidence" | "not_found"
-  >(initialAutoFilter);
+  const [autoMapFilter, setAutoMapFilter] =
+    useState<AutoMapFilterKey>(initialAutoFilter);
 
   // Dynamic Category Options from schemes
   const categoryOptions = useMemo(
@@ -106,11 +114,10 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
     );
     const rawO = searchParams.get("order");
     setSortOrder(
-      (rawO === "asc" || rawO === "desc" ? rawO : "asc") as "asc" | "desc"
+      (rawO === "asc" || rawO === "desc" ? rawO : "asc") as SortOrder
     );
     setAutoMapFilter(
-      (searchParams.get("autoFilter") as
-        "all" | "mapped" | "low_confidence" | "not_found") || "all"
+      (searchParams.get("autoFilter") as AutoMapFilterKey) || "all"
     );
   }, [searchParams]);
 
@@ -170,21 +177,6 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
     updateUrl({ category: serializeCategoryFilters(nextCategoryFilters) });
   };
 
-  const handleCategoryClear = (): void => {
-    setCategoryFilters([]);
-    updateUrl({ category: null });
-  };
-
-  const handleSortChange = (field: MappingSortField) => {
-    let nextOrder: "asc" | "desc" = "asc";
-    if (sortField === field) {
-      nextOrder = sortOrder === "asc" ? "desc" : "asc";
-    }
-    setSortField(field);
-    setSortOrder(nextOrder);
-    updateUrl({ sort: field, order: nextOrder });
-  };
-
   const handleClearAll = () => {
     setSearchVal("");
     setMappingFilter("all");
@@ -202,9 +194,23 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
     });
   };
 
-  const handleAutoMapFilterChange = (
-    filter: "all" | "mapped" | "low_confidence" | "not_found"
-  ) => {
+  const handleApplyFilters = (filters: MappingFilterApplyPayload) => {
+    setMappingFilter(filters.mappingFilter);
+    setHoldingFilter(filters.holdingFilter);
+    setCategoryFilters(filters.categoryFilters);
+    setSortField(filters.sortField);
+    setSortOrder(filters.sortOrder);
+
+    updateUrl({
+      status: filters.mappingFilter === "all" ? null : filters.mappingFilter,
+      holding: filters.holdingFilter === "all" ? null : filters.holdingFilter,
+      category: serializeCategoryFilters(filters.categoryFilters) || null,
+      sort: filters.sortField === "name" ? null : filters.sortField,
+      order: filters.sortOrder === "asc" ? null : filters.sortOrder,
+    });
+  };
+
+  const handleAutoMapFilterChange = (filter: AutoMapFilterKey) => {
     setAutoMapFilter(filter);
     updateUrl({ autoFilter: filter });
   };
@@ -212,11 +218,21 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
   // ── Manual assign modal state
   const [mappingSchemeId, setMappingSchemeId] = useState<number | null>(null);
   const [mappingSchemeName, setMappingSchemeName] = useState("");
-  const [apiSearchQuery, setApiSearchQuery] = useState("");
-  const [apiSearchResults, setApiSearchResults] = useState<MfSearchResult[]>(
-    []
-  );
-  const [isSearchingApi, setIsSearchingApi] = useState(false);
+
+  const {
+    query: apiSearchQuery,
+    setQuery: setApiSearchQuery,
+    results: apiSearchResults,
+    isSearching: isSearchingApi,
+    clearSearch: clearApiSearch,
+  } = useExternalApiSearch<MfSearchResult>({
+    minLength: 3,
+    debounceMs: 500,
+    fetcher: async (q, signal) => {
+      const res = await searchMfApi(q, signal);
+      return res.data || [];
+    },
+  });
 
   // ── Auto-map state
   const [isAutoMapping, setIsAutoMapping] = useState(false);
@@ -225,29 +241,15 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
   );
   const [expandedResult, setExpandedResult] = useState<number | null>(null);
 
-  // ── Search for the manual modal
-  const handleApiSearch = async (query: string) => {
-    setApiSearchQuery(query);
-    if (query.trim().length < 3) {
-      setApiSearchResults([]);
-      return;
-    }
-    setIsSearchingApi(true);
-    const results = await searchMfApiAction(query);
-    setApiSearchResults(results.data || []);
-    setIsSearchingApi(false);
-  };
-
   const handleMapScheme = async (schemeId: number, code: string | null) => {
-    const res = await updateSchemeMappingAction(schemeId, code);
+    const res = await updateSchemeMappingApi(schemeId, code);
     if (res.success) {
       toast.success(code ? "Scheme successfully mapped" : "Scheme unmapped");
     } else {
       toast.error(res.error || "Failed to update mapping");
     }
     setMappingSchemeId(null);
-    setApiSearchQuery("");
-    setApiSearchResults([]);
+    clearApiSearch();
     // If there's an auto-map result panel open, refresh the result too
     if (autoMapResults) {
       setAutoMapResults((prev) =>
@@ -274,7 +276,8 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
     setAutoMapResults(null);
     setAutoMapFilter("all");
     try {
-      const { results } = await autoMapAllSchemesAction(true);
+      const res = await autoMapAllSchemesApi(true);
+      const results = res.data?.results || [];
       setAutoMapResults(results);
       const mappedSuccessCount = results.filter(
         (r) => r.status === "mapped"
@@ -408,7 +411,6 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
       .trim()
       .slice(0, 30);
     setApiSearchQuery(q);
-    handleApiSearch(q);
   };
 
   return (
@@ -421,32 +423,24 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
       className="space-y-5"
     >
       {/* ── FILTER MODAL / DRAWER ── */}
-      <MappingFilterModal
-        isOpen={mounted && filterPanelOpen}
-        onClose={() => setFilterPanelOpen(false)}
-        mappingFilter={mappingFilter}
-        onMappingFilterChange={handleMappingFilterChange}
-        holdingFilter={holdingFilter}
-        onHoldingFilterChange={handleHoldingFilterChange}
-        categoryFilters={categoryFilters}
-        onCategoryChange={setCategoryFilters}
-        onCategoryClear={handleCategoryClear}
-        categoryOptions={categoryOptions}
-        sortField={sortField}
-        sortOrder={sortOrder}
-        onSortChange={handleSortChange}
-        onOrderChange={(order) => {
-          setSortOrder(order);
-          updateUrl({ order });
-        }}
-        onClearAll={handleClearAll}
-        filteredCount={filteredSchemes.length}
-        totalCount={allSchemes.length}
-        mappedCount={mappedCount}
-        unmappedCount={unmappedCount}
-        activeHoldingSchemesCount={activeHoldingSchemesCount}
-        soldHoldingSchemesCount={soldHoldingSchemesCount}
-      />
+      {mounted && filterPanelOpen && (
+        <MappingFilterModal
+          isOpen={filterPanelOpen}
+          onClose={() => setFilterPanelOpen(false)}
+          mappingFilter={mappingFilter}
+          holdingFilter={holdingFilter}
+          categoryFilters={categoryFilters}
+          categoryOptions={categoryOptions}
+          sortField={sortField}
+          sortOrder={sortOrder}
+          totalCount={allSchemes.length}
+          mappedCount={mappedCount}
+          unmappedCount={unmappedCount}
+          activeHoldingSchemesCount={activeHoldingSchemesCount}
+          soldHoldingSchemesCount={soldHoldingSchemesCount}
+          onApply={handleApplyFilters}
+        />
+      )}
 
       {/* ── HEADER PANEL ── */}
       <MappingHeaderPanel
@@ -509,21 +503,22 @@ export default function MappingTab({ allSchemes }: MappingTabProps) {
       />
 
       {/* ── MANUAL SEARCH MODAL ── */}
-      <ManualSearchModal
-        isOpen={mappingSchemeId !== null}
-        onClose={() => {
-          setMappingSchemeId(null);
-          setApiSearchQuery("");
-          setApiSearchResults([]);
-        }}
-        schemeId={mappingSchemeId}
-        schemeName={mappingSchemeName}
-        searchQuery={apiSearchQuery}
-        onSearchQueryChange={handleApiSearch}
-        searchResults={apiSearchResults}
-        isSearching={isSearchingApi}
-        onSelectScheme={handleMapScheme}
-      />
+      {mappingSchemeId !== null && (
+        <ManualSearchModal
+          isOpen={mappingSchemeId !== null}
+          onClose={() => {
+            setMappingSchemeId(null);
+            clearApiSearch();
+          }}
+          schemeId={mappingSchemeId}
+          schemeName={mappingSchemeName}
+          searchQuery={apiSearchQuery}
+          onSearchQueryChange={setApiSearchQuery}
+          searchResults={apiSearchResults}
+          isSearching={isSearchingApi}
+          onSelectScheme={handleMapScheme}
+        />
+      )}
     </motion.div>
   );
 }

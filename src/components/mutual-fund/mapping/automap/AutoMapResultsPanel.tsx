@@ -1,5 +1,11 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Zap, Loader2 } from "lucide-react";
+import {
+  Zap,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+} from "lucide-react";
 import AutoMapResultItem from "./AutoMapResultItem";
 import type { AutoMapResultsPanelProps } from "@/types/mapping";
 
@@ -82,12 +88,45 @@ export default function AutoMapResultsPanel({
                     }`}
                   >
                     {f === "all" && `All (${autoMapResults.length})`}
-                    {f === "mapped" &&
-                      `✅ Mapped (${autoMapResults.filter((r) => r.status === "mapped" || r.status === "already_mapped").length})`}
-                    {f === "low_confidence" &&
-                      `⚠️ Low Confidence (${autoMapResults.filter((r) => r.status === "low_confidence").length})`}
-                    {f === "not_found" &&
-                      `❌ Not Found (${autoMapResults.filter((r) => r.status === "not_found" || r.status === "api_error").length})`}
+                    {f === "mapped" && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2
+                          size={13}
+                          className={
+                            autoMapFilter === f
+                              ? "text-slate-950"
+                              : "text-emerald-400"
+                          }
+                        />
+                        <span>{`Mapped (${autoMapResults.filter((r) => r.status === "mapped" || r.status === "already_mapped").length})`}</span>
+                      </span>
+                    )}
+                    {f === "low_confidence" && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <AlertTriangle
+                          size={13}
+                          className={
+                            autoMapFilter === f
+                              ? "text-slate-950"
+                              : "text-amber-400"
+                          }
+                        />
+                        <span>{`Low Confidence (${autoMapResults.filter((r) => r.status === "low_confidence").length})`}</span>
+                      </span>
+                    )}
+                    {f === "not_found" && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <XCircle
+                          size={13}
+                          className={
+                            autoMapFilter === f
+                              ? "text-slate-950"
+                              : "text-rose-400"
+                          }
+                        />
+                        <span>{`Not Found (${autoMapResults.filter((r) => r.status === "not_found" || r.status === "api_error").length})`}</span>
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>

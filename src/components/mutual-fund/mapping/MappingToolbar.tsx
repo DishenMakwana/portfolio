@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import {
+  SlidersHorizontal,
+  Bookmark,
+  Briefcase,
+  Tag,
+  ArrowUpDown,
+  X,
+} from "lucide-react";
 import SearchFilterBar from "@/components/shared/SearchFilterBar";
 import type { MappingSortField, MappingToolbarProps } from "@/types/mapping";
 
@@ -25,15 +32,16 @@ export default function MappingToolbar({
     chips.push(
       <span
         key="status"
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-500/30"
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-500/30"
       >
-        🔖 {mappingFilter === "mapped" ? "Mapped" : "Unmapped"}
+        <Bookmark size={11} className="shrink-0 text-teal-400" />
+        <span>{mappingFilter === "mapped" ? "Mapped" : "Unmapped"}</span>
         <button
           onClick={() => onMappingFilterChange("all")}
           className="hover:opacity-70 transition ml-0.5 cursor-pointer"
           aria-label="Remove status filter"
         >
-          ✕
+          <X size={11} className="shrink-0" />
         </button>
       </span>
     );
@@ -43,20 +51,24 @@ export default function MappingToolbar({
     chips.push(
       <span
         key="holding"
-        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
           holdingFilter === "active"
             ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
             : "bg-amber-500/15 text-amber-300 border-amber-500/30"
         }`}
       >
-        💼{" "}
-        {holdingFilter === "active" ? "Active Holdings" : "Sold / Zero Balance"}
+        <Briefcase size={11} className="shrink-0 text-amber-400" />
+        <span>
+          {holdingFilter === "active"
+            ? "Active Holdings"
+            : "Sold / Zero Balance"}
+        </span>
         <button
           onClick={() => onHoldingFilterChange("all")}
           className="hover:opacity-70 transition ml-0.5 cursor-pointer"
           aria-label="Remove holding status filter"
         >
-          ✕
+          <X size={11} className="shrink-0" />
         </button>
       </span>
     );
@@ -66,15 +78,16 @@ export default function MappingToolbar({
     chips.push(
       <span
         key={`cat-${cat}`}
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
       >
-        🏷 {cat}
+        <Tag size={11} className="shrink-0 text-sky-400" />
+        <span>{cat}</span>
         <button
           onClick={() => onCategoryToggle(cat)}
           className="hover:opacity-70 transition ml-0.5 cursor-pointer"
           aria-label={`Remove ${cat} filter`}
         >
-          ✕
+          <X size={11} className="shrink-0" />
         </button>
       </span>
     );
@@ -92,15 +105,18 @@ export default function MappingToolbar({
     chips.push(
       <span
         key="sort"
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30"
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30"
       >
-        ↕ Sort: {sortLabelMap[sortField]} ({sortOrder.toUpperCase()})
+        <ArrowUpDown size={11} className="shrink-0 text-amber-400" />
+        <span>
+          Sort: {sortLabelMap[sortField]} ({sortOrder.toUpperCase()})
+        </span>
         <button
           onClick={onResetSort}
           className="hover:opacity-70 transition ml-0.5 cursor-pointer"
           aria-label="Reset sort"
         >
-          ✕
+          <X size={11} className="shrink-0" />
         </button>
       </span>
     );

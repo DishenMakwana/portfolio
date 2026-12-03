@@ -1,5 +1,8 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { SlidersHorizontal, RotateCcw } from "lucide-react";
+import { SlidersHorizontal, RotateCcw, X } from "lucide-react";
 import {
   SingleSelectFilter,
   MultiSelectFilter,
@@ -10,31 +13,73 @@ import type {
   MappingStatusFilter,
   SchemeHoldingFilter,
 } from "@/types/mapping";
+import type { SortOrder } from "@/types/tableSort";
+import type { HoldingsCategoryFilters } from "@/types/holdings";
 
 export default function MappingFilterModal({
   isOpen,
   onClose,
   mappingFilter,
-  onMappingFilterChange,
   holdingFilter,
-  onHoldingFilterChange,
   categoryFilters,
-  onCategoryChange,
-  onCategoryClear,
   categoryOptions,
   sortField,
   sortOrder,
-  onSortChange,
-  onOrderChange,
-  onClearAll,
-  filteredCount,
   totalCount,
   mappedCount,
   unmappedCount,
   activeHoldingSchemesCount,
   soldHoldingSchemesCount,
+  onApply,
 }: MappingFilterModalProps) {
+  // Local draft state buffered until user clicks "Show results"
+  const [draftMappingFilter, setDraftMappingFilter] =
+    useState<MappingStatusFilter>(mappingFilter);
+  const [draftHoldingFilter, setDraftHoldingFilter] =
+    useState<SchemeHoldingFilter>(holdingFilter);
+  const [draftCategoryFilters, setDraftCategoryFilters] =
+    useState<HoldingsCategoryFilters>(categoryFilters);
+  const [draftSortField, setDraftSortField] =
+    useState<MappingSortField>(sortField);
+  const [draftSortOrder, setDraftSortOrder] = useState<SortOrder>(sortOrder);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftMappingFilter(mappingFilter);
+      setDraftHoldingFilter(holdingFilter);
+      setDraftCategoryFilters(categoryFilters);
+      setDraftSortField(sortField);
+      setDraftSortOrder(sortOrder);
+    }
+  }, [
+    isOpen,
+    mappingFilter,
+    holdingFilter,
+    categoryFilters,
+    sortField,
+    sortOrder,
+  ]);
+
   if (!isOpen || typeof document === "undefined") return null;
+
+  const handleResetAll = () => {
+    setDraftMappingFilter("all");
+    setDraftHoldingFilter("all");
+    setDraftCategoryFilters([]);
+    setDraftSortField("name");
+    setDraftSortOrder("asc");
+  };
+
+  const handleApply = () => {
+    onApply({
+      mappingFilter: draftMappingFilter,
+      holdingFilter: draftHoldingFilter,
+      categoryFilters: draftCategoryFilters,
+      sortField: draftSortField,
+      sortOrder: draftSortOrder,
+    });
+    onClose();
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -56,10 +101,10 @@ export default function MappingFilterModal({
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-800/60 text-slate-400 hover:text-slate-100 hover:bg-slate-700/60 transition text-xs cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-800/60 text-slate-400 hover:text-slate-100 hover:bg-slate-700/60 transition cursor-pointer"
             aria-label="Close filters"
           >
-            ✕
+            <X size={15} />
           </button>
         </div>
 
@@ -68,28 +113,27 @@ export default function MappingFilterModal({
           {/* Mapping Status */}
           <SingleSelectFilter
             label="Mapping Status"
-            value={mappingFilter}
+            value={draftMappingFilter}
             onChange={(val) =>
-              onMappingFilterChange(val as MappingStatusFilter)
+              setDraftMappingFilter(val as MappingStatusFilter)
             }
             options={[
+              { id: "all", label: `All Schemes (${totalCount})` },
               { id: "mapped", label: `Mapped (${mappedCount})` },
               { id: "unmapped", label: `Unmapped (${unmappedCount})` },
             ]}
-            allLabel={`All Schemes (${totalCount})`}
-            allId="all"
+            showAllOption={false}
           />
-
-          <div className="h-px bg-slate-800/60" />
 
           {/* Holding Status */}
           <SingleSelectFilter
             label="Holding Status"
-            value={holdingFilter}
+            value={draftHoldingFilter}
             onChange={(val) =>
-              onHoldingFilterChange(val as SchemeHoldingFilter)
+              setDraftHoldingFilter(val as SchemeHoldingFilter)
             }
             options={[
+              { id: "all", label: `All Schemes (${totalCount})` },
               {
                 id: "active",
                 label: `Active Holdings (${activeHoldingSchemesCount})`,
@@ -99,28 +143,23 @@ export default function MappingFilterModal({
                 label: `Sold / Zero Balance (${soldHoldingSchemesCount})`,
               },
             ]}
-            allLabel={`All Schemes (${totalCount})`}
-            allId="all"
+            showAllOption={false}
           />
 
-          <div className="h-px bg-slate-800/60" />
-
-          {/* Category */}
+          {/* Fund Category */}
           <MultiSelectFilter
             label="Fund Category"
-            values={categoryFilters}
-            onChange={onCategoryChange}
-            options={categoryOptions.map((c) => ({ id: c, label: c }))}
+            values={draftCategoryFilters}
+            onChange={setDraftCategoryFilters}
+            options={categoryOptions}
             allLabel="All Categories"
-            onClear={onCategoryClear}
+            onClear={() => setDraftCategoryFilters([])}
           />
 
-          <div className="h-px bg-slate-800/60" />
-
-          {/* Sort Options */}
+          {/* Sort Settings */}
           <div>
-            <p className="text-xs font-bold text-slate-300 uppercase tracking-widest mb-3 flex items-center gap-2">
-              <span>Sort By</span>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
+              Sort Order
             </p>
             <div className="grid grid-cols-2 gap-2 mb-3">
               {(
@@ -132,21 +171,19 @@ export default function MappingFilterModal({
                   { id: "activeFolios", label: "Active Folios" },
                   { id: "soldFolios", label: "Sold Folios" },
                 ] as const
-              ).map((field) => (
+              ).map((opt) => (
                 <button
-                  key={field.id}
-                  onClick={() => onSortChange(field.id as MappingSortField)}
+                  key={opt.id}
+                  onClick={() => setDraftSortField(opt.id)}
                   className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-left flex items-center justify-between cursor-pointer ${
-                    sortField === field.id
-                      ? "bg-teal-500/20 text-teal-300 border-teal-500/50"
-                      : "bg-slate-900/60 text-slate-400 border-slate-700/60 hover:border-slate-600 hover:text-slate-200"
+                    draftSortField === opt.id
+                      ? "bg-teal-500/10 text-teal-300 border-teal-500/40"
+                      : "bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700"
                   }`}
                 >
-                  <span>{field.label}</span>
-                  {sortField === field.id && (
-                    <span className="text-[10px] text-teal-400 uppercase font-bold">
-                      {sortOrder}
-                    </span>
+                  <span>{opt.label}</span>
+                  {draftSortField === opt.id && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
                   )}
                 </button>
               ))}
@@ -156,9 +193,9 @@ export default function MappingFilterModal({
               {(["asc", "desc"] as const).map((order) => (
                 <button
                   key={order}
-                  onClick={() => onOrderChange(order)}
+                  onClick={() => setDraftSortOrder(order)}
                   className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                    sortOrder === order
+                    draftSortOrder === order
                       ? "bg-slate-800 text-teal-300 border-teal-500/40"
                       : "bg-slate-900/40 text-slate-500 border-slate-800 hover:text-slate-300"
                   }`}
@@ -173,17 +210,19 @@ export default function MappingFilterModal({
         {/* Footer */}
         <div className="flex items-center justify-between px-5 py-4 border-t border-slate-800/80 bg-slate-900/50 shrink-0">
           <button
-            onClick={onClearAll}
+            type="button"
+            onClick={handleResetAll}
             className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 font-semibold transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset All
           </button>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleApply}
             className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-teal-500/20 cursor-pointer"
           >
-            Show {filteredCount} result{filteredCount !== 1 ? "s" : ""}
+            Show results
           </button>
         </div>
       </div>
