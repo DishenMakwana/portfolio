@@ -15,9 +15,14 @@ const pool =
   globalThis.__dbPool ??
   new Pool({
     connectionString: databaseUrl,
+    min: 4,
     max: 20,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
+    statement_timeout: 10000,
+    allowExitOnIdle: true,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
     ssl:
       databaseUrl.includes("localhost") ||
       databaseUrl.includes("127.0.0.1") ||
@@ -26,13 +31,13 @@ const pool =
         : { rejectUnauthorized: false },
   });
 
-pool.on("error", (err) => {
-  console.error("[PostgreSQL Pool Error]", err);
-});
-
-if (process.env.NODE_ENV !== "production") {
-  globalThis.__dbPool = pool;
+if (pool.listenerCount("error") === 0) {
+  pool.on("error", (err) => {
+    console.error("[PostgreSQL Pool Error]", err);
+  });
 }
+
+globalThis.__dbPool = pool;
 
 export const db = drizzle(pool, {
   schema,

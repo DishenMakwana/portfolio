@@ -34,39 +34,35 @@ export const reports = mySchema.table(
   (table) => [index("reports_as_of_date_idx").on(table.asOfDate)]
 );
 
-export const familyMembers = mySchema.table(
-  "family_members",
-  {
-    id: serial("id").primaryKey(),
-    name: text("name").notNull().unique(),
-    pan: text("pan"),
-    address: text("address"),
-    email: text("email"),
-    mobile: text("mobile"),
-    dematNominee: text("demat_nominee"),
-    dpId: text("dp_id"),
-    clientId: text("client_id"),
-    dpName: text("dp_name"),
-    boSubStatus: text("bo_sub_status"),
-    bsda: text("bsda"),
-    rgess: text("rgess"),
-    accountStatus: text("account_status"),
-    frozenStatus: text("frozen_status"),
-    boStatus: text("bo_status"),
-    nsdlId: text("nsdl_id"),
-    dob: text("dob"),
-    aadhaarStatus: text("aadhaar_status"),
-    linkedBankName: text("linked_bank_name"),
-    linkedBankIfsc: text("linked_bank_ifsc"),
-    linkedBankAccountNo: text("linked_bank_account_no"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [index("family_members_pan_idx").on(table.pan)]
-);
+export const familyMembers = mySchema.table("family_members", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  pan: text("pan"),
+  address: text("address"),
+  email: text("email"),
+  mobile: text("mobile"),
+  dematNominee: text("demat_nominee"),
+  dpId: text("dp_id"),
+  clientId: text("client_id"),
+  dpName: text("dp_name"),
+  boSubStatus: text("bo_sub_status"),
+  bsda: text("bsda"),
+  rgess: text("rgess"),
+  accountStatus: text("account_status"),
+  frozenStatus: text("frozen_status"),
+  boStatus: text("bo_status"),
+  nsdlId: text("nsdl_id"),
+  dob: text("dob"),
+  aadhaarStatus: text("aadhaar_status"),
+  linkedBankName: text("linked_bank_name"),
+  linkedBankIfsc: text("linked_bank_ifsc"),
+  linkedBankAccountNo: text("linked_bank_account_no"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
 
 export const memberReportCagrs = mySchema.table(
   "member_report_cagrs",
@@ -107,14 +103,7 @@ export const schemes = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("schemes_scheme_code_api_idx").on(table.schemeCodeApi),
-    index("schemes_normalized_name_idx").on(table.normalizedName),
-    index("schemes_category_idx").on(table.category),
-    index("schemes_unmapped_idx")
-      .on(table.id)
-      .where(sql`${table.schemeCodeApi} IS NULL`),
-  ]
+  (table) => [index("schemes_scheme_code_api_idx").on(table.schemeCodeApi)]
 );
 
 export const holdingsSnapshot = mySchema.table(
@@ -167,10 +156,6 @@ export const holdingsSnapshot = mySchema.table(
       table.reportId,
       table.currentValue
     ),
-    index("holdings_snapshot_report_scheme_idx").on(
-      table.reportId,
-      table.schemeId
-    ),
     index("holdings_snapshot_folio_report_id_idx").on(
       table.folioNo,
       table.reportId,
@@ -179,6 +164,13 @@ export const holdingsSnapshot = mySchema.table(
     index("holdings_snapshot_active_report_scheme_idx")
       .on(table.reportId, table.schemeId)
       .where(sql`${table.currentValue} > 0`),
+    index("holdings_snapshot_timeline_covering_idx").on(
+      table.reportId,
+      table.balanceUnits,
+      table.purchaseValue,
+      table.currentValue,
+      table.holdingDays
+    ),
   ]
 );
 
@@ -207,7 +199,6 @@ export const transactions = mySchema.table(
   (table) => [
     index("transactions_source_report_id_idx").on(table.sourceReportId),
     index("transactions_stt_idx").on(table.stt),
-    index("transactions_type_idx").on(table.type),
     index("transactions_txn_type_idx").on(table.transactionType),
     index("transactions_scheme_date_id_idx").on(
       table.schemeId,
@@ -215,6 +206,12 @@ export const transactions = mySchema.table(
       table.id
     ),
     index("transactions_member_date_idx").on(table.memberId, table.date),
+    index("transactions_member_scheme_date_id_idx").on(
+      table.memberId,
+      table.schemeId,
+      table.date,
+      table.id
+    ),
     index("transactions_holding_lookup_idx").on(
       table.memberId,
       table.schemeId,
@@ -230,30 +227,23 @@ export const transactions = mySchema.table(
   ]
 );
 
-export const sipMandates = mySchema.table(
-  "sip_mandates",
-  {
-    id: serial("id").primaryKey(),
-    memberId: integer("member_id").references(() => familyMembers.id),
-    schemeId: integer("scheme_id").references(() => schemes.id),
-    folioNo: text("folio_no").notNull(),
-    monthlyAmount: doublePrecision("monthly_amount").notNull(),
-    monthlyHistory: text("monthly_history"), // JSON string
-    startMonth: text("start_month"), // e.g. "APR 26"
-    isActive: integer("is_active").default(1), // 1=active 0=paused
-    uploadedAt: text("uploaded_at").notNull(),
-    sourceFile: text("source_file"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    index("sip_mandates_member_id_idx").on(table.memberId),
-    index("sip_mandates_scheme_id_idx").on(table.schemeId),
-  ]
-);
+export const sipMandates = mySchema.table("sip_mandates", {
+  id: serial("id").primaryKey(),
+  memberId: integer("member_id").references(() => familyMembers.id),
+  schemeId: integer("scheme_id").references(() => schemes.id),
+  folioNo: text("folio_no").notNull(),
+  monthlyAmount: doublePrecision("monthly_amount").notNull(),
+  monthlyHistory: text("monthly_history"), // JSON string
+  startMonth: text("start_month"), // e.g. "APR 26"
+  isActive: integer("is_active").default(1), // 1=active 0=paused
+  uploadedAt: text("uploaded_at").notNull(),
+  sourceFile: text("source_file"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
 
 export const sipTransactions = mySchema.table(
   "sip_transactions",
@@ -274,7 +264,6 @@ export const sipTransactions = mySchema.table(
   },
   (table) => [
     unique("sip_mandate_month_unique").on(table.sipMandateId, table.month),
-    index("sip_transactions_sip_mandate_id_idx").on(table.sipMandateId),
   ]
 );
 
@@ -385,11 +374,7 @@ export const zerodhaReports = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("zerodha_reports_as_of_date_idx").on(table.asOfDate),
-    index("zerodha_reports_client_id_idx").on(table.clientId),
-    index("zerodha_reports_member_id_idx").on(table.memberId),
-  ]
+  (table) => [index("zerodha_reports_as_of_date_idx").on(table.asOfDate)]
 );
 
 export const zerodhaHoldings = mySchema.table(
@@ -429,6 +414,9 @@ export const zerodhaHoldings = mySchema.table(
       table.reportId,
       table.schemeId
     ),
+    index("zerodha_holdings_active_report_scheme_idx")
+      .on(table.reportId, table.schemeId)
+      .where(sql`${table.quantity} > 0`),
   ]
 );
 
@@ -455,10 +443,6 @@ export const zerodhaSchemes = mySchema.table(
   },
   (table) => [
     index("zerodha_schemes_scheme_code_api_idx").on(table.schemeCodeApi),
-    index("zerodha_schemes_normalized_name_idx").on(table.normalizedName),
-    index("zerodha_schemes_unmapped_idx")
-      .on(table.id)
-      .where(sql`${table.schemeCodeApi} IS NULL`),
   ]
 );
 
@@ -547,7 +531,11 @@ export const zerodhaTransactions = mySchema.table(
       table.schemeId,
       table.date
     ),
-    index("zerodha_transactions_asset_type_idx").on(table.assetType),
+    index("zerodha_transactions_member_scheme_date_idx").on(
+      table.memberId,
+      table.schemeId,
+      table.date
+    ),
   ]
 );
 
@@ -646,10 +634,6 @@ export const msflHoldings = mySchema.table(
     index("msfl_holdings_report_id_idx").on(table.reportId),
     index("msfl_holdings_scheme_id_idx").on(table.schemeId),
     index("msfl_holdings_report_scheme_idx").on(table.reportId, table.schemeId),
-    index("msfl_holdings_trading_status_idx").on(
-      table.tradingStatus,
-      table.schemeId
-    ),
   ]
 );
 
@@ -673,10 +657,7 @@ export const msflSchemes = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("msfl_schemes_scheme_code_api_idx").on(table.schemeCodeApi),
-    index("msfl_schemes_normalized_name_idx").on(table.normalizedName),
-  ]
+  (table) => [index("msfl_schemes_scheme_code_api_idx").on(table.schemeCodeApi)]
 );
 
 export const msflSchemeNavCacheMeta = mySchema.table(
@@ -769,34 +750,24 @@ export const bullionHistory = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    unique("bullion_history_date_uq").on(table.date),
-    index("bullion_history_date_idx").on(table.date),
-  ]
+  (table) => [unique("bullion_history_date_uq").on(table.date)]
 );
 
-export const analysisLinks = mySchema.table(
-  "analysis_links",
-  {
-    id: serial("id").primaryKey(),
-    url: text("url").notNull(),
-    title: text("title").notNull(),
-    description: text("description"),
-    domain: text("domain").notNull(),
-    faviconUrl: text("favicon_url"),
-    category: text("category").default("General").notNull(),
-    pinned: integer("pinned").default(0).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    index("analysis_links_category_idx").on(table.category),
-    index("analysis_links_created_at_idx").on(table.createdAt),
-  ]
-);
+export const analysisLinks = mySchema.table("analysis_links", {
+  id: serial("id").primaryKey(),
+  url: text("url").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  domain: text("domain").notNull(),
+  faviconUrl: text("favicon_url"),
+  category: text("category").default("General").notNull(),
+  pinned: integer("pinned").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
 
 export const benchmarkCategoryRatios = mySchema.table(
   "benchmark_category_ratios",
@@ -824,7 +795,6 @@ export const benchmarkCategoryRatios = mySchema.table(
   },
   (table) => [
     index("benchmark_category_ratios_cat_name_idx").on(table.categoryName),
-    index("benchmark_category_ratios_source_idx").on(table.source),
   ]
 );
 
@@ -871,10 +841,7 @@ export const stockFundamentals = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("stock_fundamentals_symbol_idx").on(table.symbol),
-    index("stock_fundamentals_search_id_idx").on(table.searchId),
-  ]
+  (table) => [index("stock_fundamentals_symbol_idx").on(table.symbol)]
 );
 
 export const watchlistSchemes = mySchema.table(
@@ -913,11 +880,7 @@ export const watchlistSchemes = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("watchlist_schemes_scheme_code_idx").on(table.schemeCode),
-    index("watchlist_schemes_category_idx").on(table.category),
-    index("watchlist_schemes_instrument_type_idx").on(table.instrumentType),
-  ]
+  (table) => [index("watchlist_schemes_scheme_code_idx").on(table.schemeCode)]
 );
 
 export const watchlistSchemeNavCacheMeta = mySchema.table(
@@ -966,7 +929,6 @@ export const watchlistSchemeNavHistory = mySchema.table(
       table.schemeCode,
       table.date
     ),
-    index("watchlist_scheme_nav_history_date_idx").on(table.date),
     index("watchlist_nav_history_code_date_nav_idx").on(
       table.schemeCode,
       table.date,
@@ -1004,46 +966,35 @@ export const watchlistFundAnalytics = mySchema.table(
   (table) => [index("watchlist_fund_analytics_code_idx").on(table.schemeCode)]
 );
 
-export const ipoRecords = mySchema.table(
-  "ipo_records",
-  {
-    id: serial("id").primaryKey(),
-    broker: text("broker").notNull(), // 'Zerodha' | 'MSFL'
-    memberName: text("member_name").notNull(), // 'Dishen' | 'Rupalben'
-    memberId: integer("member_id"),
-    ipoName: text("ipo_name").notNull(),
-    symbol: text("symbol"),
-    applicationDate: text("application_date"),
-    allotmentDate: text("allotment_date"),
-    listingDate: text("listing_date"),
-    issuePrice: doublePrecision("issue_price").notNull(),
-    allottedQty: integer("allotted_qty").notNull(),
-    totalInvested: doublePrecision("total_invested").notNull(),
-    totalSoldQty: integer("total_sold_qty").notNull(),
-    grossSellAmount: doublePrecision("gross_sell_amount").notNull(),
-    avgSellPrice: doublePrecision("avg_sell_price").notNull(),
-    brokerCharges: doublePrecision("broker_charges").default(0).notNull(),
-    netBankCredit: doublePrecision("net_bank_credit").notNull(),
-    netProfit: doublePrecision("net_profit").notNull(),
-    returnPct: doublePrecision("return_pct").notNull(),
-    status: text("status").default("SOLD").notNull(), // 'SOLD' | 'PARTIAL' | 'HOLDING'
-    notes: text("notes"),
-    sourceFile: text("source_file"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    index("ipo_records_broker_idx").on(table.broker),
-    index("ipo_records_member_idx").on(table.memberName),
-    index("ipo_records_name_idx").on(table.ipoName),
-    index("ipo_records_profit_id_idx").on(table.netProfit, table.id),
-    index("ipo_records_status_profit_idx").on(table.status, table.netProfit),
-    index("ipo_records_member_id_idx").on(table.memberId),
-  ]
-);
+export const ipoRecords = mySchema.table("ipo_records", {
+  id: serial("id").primaryKey(),
+  broker: text("broker").notNull(), // 'Zerodha' | 'MSFL'
+  memberName: text("member_name").notNull(), // 'Dishen' | 'Rupalben'
+  memberId: integer("member_id"),
+  ipoName: text("ipo_name").notNull(),
+  symbol: text("symbol"),
+  applicationDate: text("application_date"),
+  allotmentDate: text("allotment_date"),
+  listingDate: text("listing_date"),
+  issuePrice: doublePrecision("issue_price").notNull(),
+  allottedQty: integer("allotted_qty").notNull(),
+  totalInvested: doublePrecision("total_invested").notNull(),
+  totalSoldQty: integer("total_sold_qty").notNull(),
+  grossSellAmount: doublePrecision("gross_sell_amount").notNull(),
+  avgSellPrice: doublePrecision("avg_sell_price").notNull(),
+  brokerCharges: doublePrecision("broker_charges").default(0).notNull(),
+  netBankCredit: doublePrecision("net_bank_credit").notNull(),
+  netProfit: doublePrecision("net_profit").notNull(),
+  returnPct: doublePrecision("return_pct").notNull(),
+  status: text("status").default("SOLD").notNull(), // 'SOLD' | 'PARTIAL' | 'HOLDING'
+  notes: text("notes"),
+  sourceFile: text("source_file"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
 
 export const ipoSellTrades = mySchema.table(
   "ipo_sell_trades",
@@ -1113,11 +1064,6 @@ export const depositPersonBankAccounts = mySchema.table(
     ),
     index("deposit_account_person_idx").on(table.personId),
     index("deposit_account_bank_idx").on(table.bankId),
-    index("deposit_account_active_person_idx").on(
-      table.isActive,
-      table.personId,
-      table.bankId
-    ),
   ]
 );
 
@@ -1143,7 +1089,6 @@ export const depositPersonAnnualLimits = mySchema.table(
       table.personId,
       table.financialYear
     ),
-    index("deposit_annual_person_idx").on(table.personId),
     index("deposit_annual_fy_idx").on(table.financialYear),
   ]
 );
@@ -1170,7 +1115,6 @@ export const depositMonthlyLimits = mySchema.table(
       table.financialYear,
       table.month
     ),
-    index("deposit_limit_account_idx").on(table.personBankAccountId),
     index("deposit_limit_fy_month_idx").on(table.financialYear, table.month),
   ]
 );
@@ -1195,18 +1139,7 @@ export const bankDeposits = mySchema.table(
   },
   (table) => [
     index("bank_deposits_account_idx").on(table.personBankAccountId),
-    index("bank_deposits_date_idx").on(table.depositDate),
     index("bank_deposits_fy_month_idx").on(table.financialYear, table.month),
-    index("bank_deposits_fy_date_id_idx").on(
-      table.financialYear,
-      table.depositDate,
-      table.id
-    ),
-    index("bank_deposits_fy_account_month_idx").on(
-      table.financialYear,
-      table.personBankAccountId,
-      table.month
-    ),
   ]
 );
 
@@ -1226,10 +1159,7 @@ export const unlistedInstruments = mySchema.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("unlisted_instruments_symbol_idx").on(table.symbol),
-    index("unlisted_instruments_isin_idx").on(table.isin),
-  ]
+  (table) => [index("unlisted_instruments_symbol_idx").on(table.symbol)]
 );
 
 export const mvRefreshMetadata = mySchema.table("mv_refresh_metadata", {
@@ -1243,6 +1173,31 @@ export const mvRefreshMetadata = mySchema.table("mv_refresh_metadata", {
   status: text("status").default("success").notNull(),
   errorMessage: text("error_message"),
 });
+
+export const queueExecutionLogs = mySchema.table(
+  "queue_execution_logs",
+  {
+    id: serial("id").primaryKey(),
+    queueType: text("queue_type").notNull(),
+    jobName: text("job_name").notNull(),
+    triggerSource: text("trigger_source").notNull(),
+    status: text("status").notNull(),
+    enqueuedAt: timestamp("enqueued_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    durationMs: integer("duration_ms"),
+    error: text("error"),
+  },
+  (table) => [
+    index("queue_execution_logs_type_enqueued_idx").on(
+      table.queueType,
+      table.enqueuedAt,
+      table.id
+    ),
+  ]
+);
 
 // ============================================================================
 // MATERIALIZED VIEWS (Precomputed Analytics — Tier 1 to Tier 4)
@@ -2133,7 +2088,7 @@ WITH all_navs AS (
                     ELSE to_date(all_navs.date, 'DD-MM-YYYY'::text)
                 END AS parsed_date
            FROM all_navs
-        ), base AS (
+        ), targets AS (
          SELECT l.source,
             l.scheme_code,
             l.latest_nav,
@@ -2141,37 +2096,43 @@ WITH all_navs AS (
             l.latest_parsed_date,
             l.first_nav,
             l.first_parsed_date,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '1 mon'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_1m,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '3 mons'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_3m,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '6 mons'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_6m,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '1 year'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_1y,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '3 years'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_3y,
-            ( SELECT p.nav
-                   FROM parsed p
-                  WHERE p.source = l.source AND p.scheme_code = l.scheme_code AND p.parsed_date <= (l.latest_parsed_date - '5 years'::interval)::date
-                  ORDER BY p.parsed_date DESC
-                 LIMIT 1) AS nav_5y
+            (l.latest_parsed_date - '1 mon'::interval)::date AS d_1m,
+            (l.latest_parsed_date - '3 mons'::interval)::date AS d_3m,
+            (l.latest_parsed_date - '6 mons'::interval)::date AS d_6m,
+            (l.latest_parsed_date - '1 year'::interval)::date AS d_1y,
+            (l.latest_parsed_date - '3 years'::interval)::date AS d_3y,
+            (l.latest_parsed_date - '5 years'::interval)::date AS d_5y
            FROM portfolio.mv_all_latest_nav l
+        ), matched_dates AS (
+         SELECT p.source,
+            p.scheme_code,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_1m) AS md_1m,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_3m) AS md_3m,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_6m) AS md_6m,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_1y) AS md_1y,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_3y) AS md_3y,
+            max(p.parsed_date) FILTER (WHERE p.parsed_date <= t.d_5y) AS md_5y
+           FROM parsed p
+             JOIN targets t ON t.source = p.source AND t.scheme_code = p.scheme_code
+          GROUP BY p.source, p.scheme_code
+        ), base AS (
+         SELECT t.source,
+            t.scheme_code,
+            t.latest_nav,
+            t.latest_date,
+            t.latest_parsed_date,
+            t.first_nav,
+            t.first_parsed_date,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_1m) AS nav_1m,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_3m) AS nav_3m,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_6m) AS nav_6m,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_1y) AS nav_1y,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_3y) AS nav_3y,
+            max(p.nav) FILTER (WHERE p.parsed_date = m.md_5y) AS nav_5y
+           FROM targets t
+             LEFT JOIN matched_dates m ON m.source = t.source AND m.scheme_code = t.scheme_code
+             LEFT JOIN parsed p ON p.source = t.source AND p.scheme_code = t.scheme_code AND (p.parsed_date = ANY (ARRAY[m.md_1m, m.md_3m, m.md_6m, m.md_1y, m.md_3y, m.md_5y]))
+          GROUP BY t.source, t.scheme_code, t.latest_nav, t.latest_date, t.latest_parsed_date, t.first_nav, t.first_parsed_date
         )
  SELECT source,
     scheme_code,

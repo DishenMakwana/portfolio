@@ -330,6 +330,104 @@
       "when": 1795779616820,
       "tag": "0046_lonely_kang",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796104330427,
+      "tag": "0047_illegal_red_shift",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796106443521,
+      "tag": "0048_unify_mv_holdings_metrics_parity",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796107098869,
+      "tag": "0049_zerodha_msfl_cagr_match_xirr",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796107696823,
+      "tag": "0050_unify_holdings_xirr_alpha_with_fund_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796138289185,
+      "tag": "0051_align_latest_nav_date_for_holdings_parity",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796139698510,
+      "tag": "0052_split_source_holdings_mvs",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796142415164,
+      "tag": "0053_align_mv_benchmark_cagr",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796183478218,
+      "tag": "0054_goofy_tempest",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796188866130,
+      "tag": "0055_phase2_summary_valuation_journey_mvs",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796190042137,
+      "tag": "0056_drop_summary_valuation_ledger_mvs",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796191434193,
+      "tag": "0057_add_mv_all_journey_scheme_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796192285148,
+      "tag": "0058_drop_journey_mvs",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797319775668,
+      "tag": "0059_loving_freak",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797326057048,
+      "tag": "0060_restore_downstream_mvs",
+      "breakpoints": true
     }
   ]
 }
