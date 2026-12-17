@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Activity } from "lucide-react";
-import { formatHoldingYearsAndDays } from "@/helpers/formatters";
+import { formatHoldingYearsAndDays } from "@/utils/formatters";
 import type { OverviewPortfolioHealthCardProps } from "@/types/overview";
 
 export default function OverviewPortfolioHealthCard({

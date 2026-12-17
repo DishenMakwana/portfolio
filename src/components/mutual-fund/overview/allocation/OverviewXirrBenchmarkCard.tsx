@@ -1,8 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Target } from "lucide-react";
-import { formatPercent } from "@/helpers/formatters";
+import { Target, Trophy } from "lucide-react";
+import { formatPercent } from "@/utils/formatters";
 import DeltaBadge from "@/components/shared/DeltaBadge";
 import type { OverviewXirrBenchmarkCardProps } from "@/types/overview";
 
@@ -102,11 +102,16 @@ export default function OverviewXirrBenchmarkCard({
           </div>
           <div className="flex flex-col items-end gap-1">
             <span
-              className={`text-xs font-semibold ${
+              className={`text-xs font-semibold flex items-center gap-1 ${
                 isAlphaPositive ? "text-emerald-300" : "text-red-300"
               }`}
             >
-              {isAlphaPositive ? "Beating market 🏆" : "Lagging behind"}
+              <span>
+                {isAlphaPositive ? "Beating market" : "Lagging behind"}
+              </span>
+              {isAlphaPositive && (
+                <Trophy size={11} className="text-amber-400 shrink-0" />
+              )}
             </span>
             <DeltaBadge delta={metricDeltas.alpha} label="" />
           </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { useTableSort } from "@/helpers/useTableSort";
-import {
-  CATEGORY_PERFORMANCE_SORT_FIELDS,
-  type CategoryPerformanceSortField,
-  type OverviewMemberAndSubCategorySectionProps,
-  type OverviewCategoryAggregateItem,
+import { useTableSort } from "@/hooks/useTableSort";
+import { CATEGORY_PERFORMANCE_SORT_FIELDS } from "@/types/overview";
+import type {
+  CategoryPerformanceSortField,
+  OverviewMemberAndSubCategorySectionProps,
+  OverviewCategoryAggregateItem,
 } from "@/types/overview";
 import OverviewInvestorAllocationTable from "./insights/OverviewInvestorAllocationTable";
 import OverviewPortfolioHealthCard from "./insights/OverviewPortfolioHealthCard";

@@ -1,13 +1,14 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
+import { motion } from "framer-motion";
+import type { Variants } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Shield, IndianRupee, TrendingUp, TrendingDown } from "lucide-react";
 import {
   formatCurrency,
   formatMetricDiff,
   getFundDetailsUrl,
-} from "@/helpers/formatters";
+} from "@/utils/formatters";
 import type { OverviewHeroCardsProps } from "@/types/overview";
 
 const cardVariants: Variants = {

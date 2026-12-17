@@ -8,11 +8,11 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
   Label,
 } from "recharts";
+import SafeResponsiveContainer from "@/components/shared/SafeResponsiveContainer";
 import { Activity, BarChart2 } from "lucide-react";
-import { formatPercent } from "@/helpers/formatters";
+import { formatPercent } from "@/utils/formatters";
 import type {
   OverviewXirrChartProps,
   CustomTooltipProps,
@@ -101,9 +101,9 @@ export default function OverviewXirrChart({
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <SafeResponsiveContainer width="100%" height="100%">
             <LineChart
-              key={`overview-xirr-chart-${timelineData.length}`}
+              key={`overview-xirr-chart-${timelineData.length}-${timelineData[0]?.date || ""}-${timelineData[timelineData.length - 1]?.date || ""}-${timelineData[timelineData.length - 1]?.portfolioXirr || 0}`}
               data={timelineData}
               margin={{ top: 10, right: 15, left: 8, bottom: 18 }}
             >
@@ -141,7 +141,8 @@ export default function OverviewXirrChart({
                   fill="#94a3b8"
                   fontSize={10}
                   fontWeight={600}
-                  style={{ textAnchor: "middle" }}
+                  textAnchor="middle"
+                  className="text-anchor-middle font-semibold text-[10px] fill-slate-400"
                 />
               </YAxis>
               <Tooltip content={<CustomXirrTooltip />} />
@@ -173,7 +174,7 @@ export default function OverviewXirrChart({
                 animationBegin={200}
               />
             </LineChart>
-          </ResponsiveContainer>
+          </SafeResponsiveContainer>
         )}
       </div>
     </motion.div>

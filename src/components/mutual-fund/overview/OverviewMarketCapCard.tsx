@@ -1,13 +1,21 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Layers, ShieldAlert, Sparkles, RefreshCw } from "lucide-react";
+import {
+  Layers,
+  ShieldAlert,
+  Sparkles,
+  RefreshCw,
+  Scale,
+  ArrowRight,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
-import { formatCurrency, formatPercent } from "@/helpers/formatters";
+import { formatCurrency, formatPercent } from "@/utils/formatters";
 import { calculatePortfolioMarketCap } from "@/helpers/marketCap";
-import { syncActiveFundsMarketCapAction } from "@/actions/fundRankings";
+import { syncActiveFundsMarketCapApi } from "@/service/rankingService";
 import type { OverviewMarketCapCardProps } from "@/types/marketCap";
 import type { OverviewHolding } from "@/types/portfolio";
 
@@ -40,7 +48,8 @@ export default function OverviewMarketCapCard({
     );
 
     try {
-      const res = await syncActiveFundsMarketCapAction(reportId);
+      const response = await syncActiveFundsMarketCapApi(reportId);
+      const res = response.data || { success: false, error: response.error };
       if (res.success && res.holdings && res.holdings.length > 0) {
         if (reportId !== undefined) {
           setCurrentHoldings(res.holdings);
@@ -125,6 +134,22 @@ export default function OverviewMarketCapCard({
             <ShieldAlert size={13} className="shrink-0" />
             <span>{analysis.riskProfile.label}</span>
           </div>
+
+          <Link
+            href="/insights?tab=market-valuation"
+            title="Explore Look-Through Category P/E & Valuation Intelligence"
+            className="px-3 py-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 hover:text-teal-200 text-xs font-semibold backdrop-blur-sm shadow-sm flex items-center gap-1.5 transition-all group"
+          >
+            <Scale
+              size={13}
+              className="text-teal-400 group-hover:scale-110 transition-transform"
+            />
+            <span>Category P/E Valuation</span>
+            <ArrowRight
+              size={12}
+              className="text-teal-400 group-hover:translate-x-0.5 transition-transform"
+            />
+          </Link>
         </div>
       </div>
 

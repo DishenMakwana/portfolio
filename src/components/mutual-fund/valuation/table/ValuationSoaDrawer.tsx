@@ -1,8 +1,8 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { FileSpreadsheet } from "lucide-react";
 import FolioBadge from "@/components/shared/FolioBadge";
-import { formatDisplayDate } from "@/helpers/dates";
-import { formatIndianAmount } from "@/helpers/formatters";
+import { formatDisplayDate } from "@/utils/dates";
+import { formatIndianAmount } from "@/utils/formatters";
 import type { ValuationSoaDrawerProps } from "@/types/valuation";
 
 export default function ValuationSoaDrawer({

@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
+import { motion } from "framer-motion";
+import type { Variants } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
   Wallet,
@@ -12,7 +13,7 @@ import {
   Crown,
   Minus,
 } from "lucide-react";
-import { formatAthVal, formatAthDiffAmount } from "@/helpers/formatters";
+import { formatAthVal, formatAthDiffAmount } from "@/utils/formatters";
 import type {
   OverviewAthCorrectionCardsProps,
   MetricCardConfig,

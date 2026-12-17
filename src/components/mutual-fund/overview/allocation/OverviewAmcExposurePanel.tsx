@@ -1,11 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { formatCurrency } from "@/helpers/formatters";
-import {
-  OVERVIEW_GRAD_CLASSES,
-  type OverviewAmcExposurePanelProps,
-} from "@/types/overview";
+import { formatCurrency } from "@/utils/formatters";
+import { OVERVIEW_GRAD_CLASSES } from "@/types/overview";
+import type { OverviewAmcExposurePanelProps } from "@/types/overview";
 
 export default function OverviewAmcExposurePanel({
   amcAllocation,

@@ -1,12 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { formatCurrency, formatPercent } from "@/helpers/formatters";
+import { formatCurrency, formatPercent } from "@/utils/formatters";
 import DeltaBadge from "@/components/shared/DeltaBadge";
-import {
-  OVERVIEW_BG_CLASSES,
-  type OverviewInvestorAllocationTableProps,
-} from "@/types/overview";
+import { OVERVIEW_BG_CLASSES } from "@/types/overview";
+import type { OverviewInvestorAllocationTableProps } from "@/types/overview";
 
 export default function OverviewInvestorAllocationTable({
   sortedMembers,

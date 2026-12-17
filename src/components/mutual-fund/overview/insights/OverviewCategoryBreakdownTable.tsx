@@ -1,11 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { formatCurrency } from "@/helpers/formatters";
-import {
-  OVERVIEW_BG_CLASSES,
-  type OverviewCategoryBreakdownTableProps,
-} from "@/types/overview";
+import { formatCurrency } from "@/utils/formatters";
+import { OVERVIEW_BG_CLASSES } from "@/types/overview";
+import type { OverviewCategoryBreakdownTableProps } from "@/types/overview";
 
 export default function OverviewCategoryBreakdownTable({
   sortedSubCats,

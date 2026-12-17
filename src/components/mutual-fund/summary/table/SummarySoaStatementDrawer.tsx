@@ -4,10 +4,13 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrendingUp, ArrowLeftRight, FileSpreadsheet } from "lucide-react";
-import { formatIndianAmount, getFundDetailsUrl } from "@/helpers/formatters";
-import { formatDisplayDate } from "@/helpers/dates";
+import { formatIndianAmount, getFundDetailsUrl } from "@/utils/formatters";
+import { formatDisplayDate } from "@/utils/dates";
 import FolioBadge from "@/components/shared/FolioBadge";
-import type { SummarySoaStatementDrawerProps } from "@/types/summary";
+import type {
+  SummarySoaStatementDrawerProps,
+  SummarySoaTab,
+} from "@/types/summary";
 
 export default function SummarySoaStatementDrawer({
   holding,
@@ -24,7 +27,7 @@ export default function SummarySoaStatementDrawer({
     isSold || holding.holdingId < 0
   );
 
-  const defaultTab: "lots" | "realized" | "ledger" = isSold
+  const defaultTab: SummarySoaTab = isSold
     ? realizedLots.length > 0
       ? "realized"
       : "ledger"
@@ -32,9 +35,7 @@ export default function SummarySoaStatementDrawer({
       ? "lots"
       : "ledger";
 
-  const [activeTab, setActiveTab] = useState<"lots" | "realized" | "ledger">(
-    defaultTab
-  );
+  const [activeTab, setActiveTab] = useState<SummarySoaTab>(defaultTab);
 
   const sortedTransactions = useMemo(() => {
     return [...holding.transactions].sort(
@@ -53,7 +54,7 @@ export default function SummarySoaStatementDrawer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.28, ease: [0.25, 0.1, 0.25, 1] }}
-              className="overflow-hidden p-3 pl-8"
+              className="overflow-hidden px-4 py-3"
             >
               <div className="bg-slate-900/90 rounded-xl p-3 border border-slate-800 shadow-xl">
                 {/* Header / Tabs */}

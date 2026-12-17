@@ -7,7 +7,7 @@ import {
   Sparkles,
   ArrowDownLeft,
 } from "lucide-react";
-import { formatIndianAmount } from "@/helpers/formatters";
+import { formatIndianAmount } from "@/utils/formatters";
 import type { PortfolioSummaryHeroCardsProps } from "@/types/summary";
 
 export default function PortfolioSummaryHeroCards({

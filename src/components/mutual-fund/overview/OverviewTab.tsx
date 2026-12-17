@@ -4,12 +4,9 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useTableSort } from "@/helpers/useTableSort";
-import {
-  INVESTOR_SORT_FIELDS,
-  type OverviewTabProps,
-  type InvestorSortField,
-} from "@/types/overview";
+import { useTableSort } from "@/hooks/useTableSort";
+import { INVESTOR_SORT_FIELDS } from "@/types/overview";
+import type { OverviewTabProps, InvestorSortField } from "@/types/overview";
 import CardErrorBoundary from "@/components/shared/CardErrorBoundary";
 import OverviewHeroCards from "./OverviewHeroCards";
 import OverviewBenchmarkCards from "./OverviewBenchmarkCards";

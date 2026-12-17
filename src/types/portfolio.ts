@@ -1,4 +1,13 @@
 import type { BullionRates, ChartDataPoint } from "./bullion";
+import type { AthCorrectionData } from "./overview";
+import type { TransactionType } from "./transactions";
+import type { AutoMapStatus } from "./mapping";
+import type { WatchlistVroHolding, WatchlistVroSector } from "./watchlist";
+import type {
+  GrowwMarketCapData,
+  GrowwAssetAllocationData,
+  GrowwAdvancedRatiosData,
+} from "./fund-details";
 
 export interface HoldingDetails {
   id: number;
@@ -26,15 +35,28 @@ export interface HoldingDetails {
   email: string | null;
   mobile: string | null;
   nominee: string | null;
-  rta: string | null;
   isin?: string | null;
+  sector?: string | null;
+  marketCapCategory?: string | null;
   annualisedReturn?: number | null;
+  marketCap?: GrowwMarketCapData | null;
+  assetAllocation?: GrowwAssetAllocationData | null;
+  advancedRatios?: GrowwAdvancedRatiosData | null;
+  advancedRatiosData?: string | null;
+  assetAllocationData?: string | null;
+  topHoldings?: WatchlistVroHolding[] | null;
+  sectorAllocation?: WatchlistVroSector[] | null;
+  athNav?: number | null;
+  athDate?: string | null;
+  athCorrectionPct?: number | null;
+  athDaysDiff?: number | null;
+  isLumpsumOpportunity?: boolean;
 }
 
 export interface PortfolioTransaction {
   id?: number;
   date: string;
-  type: "BUY" | "SELL";
+  type: TransactionType;
   transactionType?: string;
   amount: number;
   units?: number;
@@ -70,33 +92,7 @@ export interface VolatilityMeasures {
   top20?: number;
   peRatio?: number;
   pbRatio?: number;
-}
-
-export interface FactsheetPeriodReturns {
-  annualised: {
-    r3Y: number | null;
-    r5Y: number | null;
-    r10Y: number | null;
-    rAll: number | null;
-  };
-  absolute: {
-    r3Y: number | null;
-    r5Y: number | null;
-    r10Y: number | null;
-    rAll: number | null;
-  };
-  catAnnualised: {
-    r3Y: number | null;
-    r5Y: number | null;
-    r10Y: number | null;
-    rAll: number | null;
-  };
-  catAbsolute: {
-    r3Y: number | null;
-    r5Y: number | null;
-    r10Y: number | null;
-    rAll: number | null;
-  };
+  rSquared?: number;
 }
 
 export interface FactsheetProfile {
@@ -117,6 +113,11 @@ export interface AssetAllocation {
   other: number;
 }
 
+export interface FundHistoricalTxMarker {
+  type: string;
+  amount: number;
+}
+
 export interface FactsheetChartPoint {
   date: string;
   timestamp: number;
@@ -124,14 +125,13 @@ export interface FactsheetChartPoint {
   benchNav: number | null;
   fundReturn: number;
   benchReturn: number | null;
-  txs?: { type: string; amount: number }[];
+  txs?: FundHistoricalTxMarker[];
 }
 
 export interface AutoMapResult {
   schemeId: number;
   schemeName: string;
-  status:
-    "mapped" | "low_confidence" | "not_found" | "already_mapped" | "api_error";
+  status: AutoMapStatus;
   schemeCode: string | null;
   confidence: number | null;
   topMatches: { schemeCode: number; schemeName: string }[];
@@ -158,6 +158,7 @@ export interface DashboardData {
     benchmarkXirr: number;
     alpha: number;
     cagr?: number | null;
+    benchmarkCagr?: number | null;
   };
   memberSummaries: {
     name: string;
@@ -215,6 +216,7 @@ export interface DashboardData {
     alpha: number;
     cagr: number;
   }[];
+  athData?: AthCorrectionData;
 }
 
 export interface OverviewHolding {
@@ -243,6 +245,11 @@ export interface OverviewHolding {
   alpha?: number | null;
   holdingType?: string;
   sector?: string | null;
+  marketCap?: GrowwMarketCapData | null;
+  assetAllocation?: GrowwAssetAllocationData | null;
+  advancedRatios?: GrowwAdvancedRatiosData | null;
+  advancedRatiosData?: string | null;
+  assetAllocationData?: string | null;
 }
 
 export interface ParsedHolding {
@@ -266,12 +273,16 @@ export interface ParsedHolding {
   annualisedReturn?: number | null;
 }
 
+export type FundTimeframe =
+  "3m" | "6m" | "1y" | "3y" | "5y" | "10y" | "all" | "invDate" | "custom";
+
 export interface SipMandateRow {
   id: number;
   memberId: number;
   memberName: string;
   schemeId: number;
   schemeName: string;
+  category?: string | null;
   folioNo: string;
   monthlyAmount: number;
   monthlyHistory: Record<string, number>;
@@ -280,6 +291,8 @@ export interface SipMandateRow {
   uploadedAt: string;
   sourceFile: string | null;
   firstTxDate?: string | null;
+  holdingId?: number | null;
+  txId?: number | null;
 }
 
 export interface ActionResult<T = undefined> {
@@ -293,4 +306,31 @@ export interface BullionRatesResponse {
   chartData: ChartDataPoint[];
   isThrottled?: boolean;
   isStale?: boolean;
+}
+
+export interface TradingDayInfo {
+  date: Date;
+  dateKey: string; // YYYY-MM-DD
+  dayLabel: string; // "Today", "Yesterday", "Fri, 14 Aug"
+  formattedDate: string; // "Today (18 Aug 2026)" or "Fri, 14 Aug 2026"
+}
+
+export interface ReportTimelineHoldingRow {
+  reportId: number;
+  balanceUnits: number;
+  purchaseValue: number;
+  currentValue: number;
+  holdingDays: number;
+}
+
+export interface PortfolioContextType {
+  isGlobalRefreshing: boolean;
+  lastUpdated: number | null;
+  notifyDataUpdated: () => void;
+  setGlobalRefreshing: (refreshing: boolean) => void;
+}
+
+export interface ChartSkeletonCardProps {
+  title?: string;
+  height?: string;
 }

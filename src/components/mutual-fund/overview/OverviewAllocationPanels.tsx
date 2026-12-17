@@ -1,10 +1,22 @@
 "use client";
 
-import OverviewCategoryDonutPanel from "./allocation/OverviewCategoryDonutPanel";
+import dynamic from "next/dynamic";
 import OverviewAmcExposurePanel from "./allocation/OverviewAmcExposurePanel";
 import OverviewCapitalGainsCard from "./allocation/OverviewCapitalGainsCard";
 import OverviewXirrBenchmarkCard from "./allocation/OverviewXirrBenchmarkCard";
 import type { OverviewAllocationPanelsProps } from "@/types/overview";
+
+const OverviewCategoryDonutPanel = dynamic(
+  () => import("./allocation/OverviewCategoryDonutPanel"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-72 w-full animate-pulse rounded-2xl bg-slate-900/60 border border-slate-800/80 p-6 flex items-center justify-center text-slate-500 text-sm">
+        Loading category allocation...
+      </div>
+    ),
+  }
+);
 
 export default function OverviewAllocationPanels({
   categoryAllocation,

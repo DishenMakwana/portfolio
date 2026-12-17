@@ -2,7 +2,7 @@ import { Wallet, TrendingUp, ArrowUpRight, Clock, Layers } from "lucide-react";
 import {
   formatIndianAmount,
   formatHoldingYearsAndDays,
-} from "@/helpers/formatters";
+} from "@/utils/formatters";
 import type { ValuationKpiCardsProps } from "@/types/valuation";
 
 export default function ValuationKpiCards({

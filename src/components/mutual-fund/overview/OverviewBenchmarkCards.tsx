@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
+import { motion } from "framer-motion";
+import type { Variants } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
   BarChart2,
@@ -15,7 +16,7 @@ import {
   formatPercent,
   formatNullablePercent,
   formatHoldingYearsAndDays,
-} from "@/helpers/formatters";
+} from "@/utils/formatters";
 import DeltaBadge from "@/components/shared/DeltaBadge";
 import type { OverviewBenchmarkCardsProps } from "@/types/overview";
 
@@ -44,6 +45,15 @@ export default function OverviewBenchmarkCards({
   };
 
   const isAlphaPositive = totals.alpha >= 0;
+  const benchmarkCagr = totals.benchmarkCagr;
+  const hasBenchmarkCagr =
+    benchmarkCagr !== undefined &&
+    benchmarkCagr !== null &&
+    !isNaN(benchmarkCagr);
+  const cagrAlphaDiff =
+    hasBenchmarkCagr && portfolioCagr !== null && !isNaN(portfolioCagr)
+      ? portfolioCagr - benchmarkCagr
+      : null;
 
   const cards = [
     {
@@ -98,10 +108,35 @@ export default function OverviewBenchmarkCards({
     {
       label: "Portfolio CAGR",
       value: formatNullablePercent(portfolioCagr),
-      sub:
-        totals.cagr !== undefined && totals.cagr !== null
-          ? "Excel Reported CAGR"
-          : "Compounded Annualised",
+      sub: hasBenchmarkCagr ? (
+        <div
+          className="space-y-0.5"
+          title="Benchmark: UTI Nifty 50 Index Direct Plan CAGR"
+        >
+          <div className="truncate text-slate-400">
+            UTI Nifty 50 CAGR: {formatPercent(benchmarkCagr)}
+          </div>
+          {cagrAlphaDiff !== null && (
+            <div
+              className={`flex items-center font-semibold truncate ${
+                cagrAlphaDiff >= 0 ? "text-emerald-400" : "text-red-400"
+              }`}
+            >
+              {cagrAlphaDiff >= 0 ? (
+                <ArrowUpRight size={12} className="inline mr-1 shrink-0" />
+              ) : (
+                <ArrowDownRight size={12} className="inline mr-1 shrink-0" />
+              )}
+              <span>
+                Alpha vs Nifty 50: {cagrAlphaDiff >= 0 ? "+" : ""}
+                {cagrAlphaDiff.toFixed(2)}%
+              </span>
+            </div>
+          )}
+        </div>
+      ) : (
+        "Compounded Annualised"
+      ),
       subColor: "text-slate-400",
       icon: Target,
       iconBg: "bg-pink-500/10",

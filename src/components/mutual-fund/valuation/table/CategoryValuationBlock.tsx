@@ -1,4 +1,4 @@
-import { formatIndianAmount } from "@/helpers/formatters";
+import { formatIndianAmount } from "@/utils/formatters";
 import HoldingValuationRow from "@/components/mutual-fund/valuation/table/HoldingValuationRow";
 import type { CategoryValuationBlockProps } from "@/types/valuation";
 

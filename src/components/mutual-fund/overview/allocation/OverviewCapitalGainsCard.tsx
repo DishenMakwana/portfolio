@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { IndianRupee } from "lucide-react";
-import { formatCurrency } from "@/helpers/formatters";
+import { formatCurrency } from "@/utils/formatters";
 import type { OverviewCapitalGainsCardProps } from "@/types/overview";
 
 export default function OverviewCapitalGainsCard({

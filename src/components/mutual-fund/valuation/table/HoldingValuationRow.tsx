@@ -1,7 +1,7 @@
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { PlusCircle, MinusCircle } from "lucide-react";
-import { formatIndianAmount, getFundDetailsUrl } from "@/helpers/formatters";
+import { formatIndianAmount, getFundDetailsUrl } from "@/utils/formatters";
 import ValuationSoaDrawer from "@/components/mutual-fund/valuation/table/ValuationSoaDrawer";
 import type { HoldingValuationRowProps } from "@/types/valuation";
 

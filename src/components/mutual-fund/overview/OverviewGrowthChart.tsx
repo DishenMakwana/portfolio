@@ -8,11 +8,11 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
   Label,
 } from "recharts";
+import SafeResponsiveContainer from "@/components/shared/SafeResponsiveContainer";
 import { TrendingUp, BarChart2 } from "lucide-react";
-import { formatCurrency } from "@/helpers/formatters";
+import { formatCurrency } from "@/utils/formatters";
 import type {
   OverviewGrowthChartProps,
   CustomTooltipProps,
@@ -97,9 +97,9 @@ export default function OverviewGrowthChart({
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <SafeResponsiveContainer width="100%" height="100%">
             <AreaChart
-              key={`overview-growth-chart-${timelineData.length}`}
+              key={`overview-growth-chart-${timelineData.length}-${timelineData[0]?.date || ""}-${timelineData[timelineData.length - 1]?.date || ""}-${timelineData[timelineData.length - 1]?.value || 0}`}
               data={timelineData}
               margin={{ top: 10, right: 15, left: 8, bottom: 18 }}
             >
@@ -152,7 +152,8 @@ export default function OverviewGrowthChart({
                   fill="#94a3b8"
                   fontSize={10}
                   fontWeight={600}
-                  style={{ textAnchor: "middle" }}
+                  textAnchor="middle"
+                  className="text-anchor-middle font-semibold text-[10px] fill-slate-400"
                 />
               </YAxis>
               <Tooltip content={<CustomAreaTooltip />} />
@@ -188,7 +189,7 @@ export default function OverviewGrowthChart({
                 animationBegin={200}
               />
             </AreaChart>
-          </ResponsiveContainer>
+          </SafeResponsiveContainer>
         )}
       </div>
     </motion.div>

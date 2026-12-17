@@ -2,20 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import {
-  PieChart,
-  Pie,
-  Sector,
-  Tooltip,
-  ResponsiveContainer,
-  type PieSectorDataItem,
-} from "recharts";
-import { formatCurrency } from "@/helpers/formatters";
-import {
-  OVERVIEW_COLORS,
-  OVERVIEW_BG_CLASSES,
-  type OverviewCategoryDonutPanelProps,
-} from "@/types/overview";
+import { PieChart, Pie, Sector, Tooltip } from "recharts";
+import SafeResponsiveContainer from "@/components/shared/SafeResponsiveContainer";
+import type { PieSectorDataItem } from "recharts";
+import { formatCurrency } from "@/utils/formatters";
+import { OVERVIEW_COLORS, OVERVIEW_BG_CLASSES } from "@/types/overview";
+import type { OverviewCategoryDonutPanelProps } from "@/types/overview";
 import type { PieActiveShapePayload } from "@/types/constants";
 
 export default function OverviewCategoryDonutPanel({
@@ -40,8 +32,10 @@ export default function OverviewCategoryDonutPanel({
         Category Allocation
       </h4>
       <div className="h-52 relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+        <SafeResponsiveContainer width="100%" height="100%">
+          <PieChart
+            key={`overview-donut-${totalCurrentValue}-${categoryAllocation.length}`}
+          >
             <Pie
               data={categoryAllocation.filter((c) => c.value > 0)}
               innerRadius={52}
@@ -119,7 +113,7 @@ export default function OverviewCategoryDonutPanel({
               }}
             />
           </PieChart>
-        </ResponsiveContainer>
+        </SafeResponsiveContainer>
       </div>
       <div className="space-y-2 mt-2 max-h-80 overflow-y-auto pr-2 custom-scrollbar [scrollbar-gutter:stable]">
         {categoryAllocation.map((cat, i) => {

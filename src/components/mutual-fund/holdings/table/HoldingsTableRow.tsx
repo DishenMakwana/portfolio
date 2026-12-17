@@ -19,15 +19,6 @@ function HoldingsTableRow({
     ? categoryRankingsMap?.[h.schemeCodeApi]
     : null;
 
-  const benchXirr =
-    h.benchmarkXirr !== null && h.benchmarkXirr !== undefined
-      ? h.benchmarkXirr
-      : typeof h.alpha === "number" &&
-          typeof h.xirr === "number" &&
-          (h.alpha !== 0 || h.xirr !== 0)
-        ? h.xirr - h.alpha
-        : null;
-
   return (
     <tr
       onClick={onRowClick}
@@ -142,11 +133,6 @@ function HoldingsTableRow({
         >
           {formatPercent(h.cagr)}
         </div>
-        {h.benchmarkCagr !== null && h.benchmarkCagr !== undefined && (
-          <div className="text-[11px] text-slate-500 font-medium">
-            CAVG: {formatPercent(h.benchmarkCagr)}
-          </div>
-        )}
       </td>
       <td className="p-4">
         <div
@@ -156,11 +142,6 @@ function HoldingsTableRow({
         >
           {formatPercent(h.xirr)}
         </div>
-        {benchXirr !== null && (
-          <div className="text-[11px] text-slate-500 font-medium">
-            CAVG: {formatPercent(benchXirr)}
-          </div>
-        )}
       </td>
       <td className="p-4">
         <span

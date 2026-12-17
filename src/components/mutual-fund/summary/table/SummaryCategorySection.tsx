@@ -1,4 +1,4 @@
-import { formatIndianAmount } from "@/helpers/formatters";
+import { formatIndianAmount } from "@/utils/formatters";
 import SummaryHoldingRowGroup from "@/components/mutual-fund/summary/table/SummaryHoldingRowGroup";
 import type { SummaryCategorySectionProps } from "@/types/summary";
 
