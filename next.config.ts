@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactStrictMode: true,
   poweredByHeader: false,
-  reactCompiler: true,
+  compress: true,
 
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion", "recharts"],
