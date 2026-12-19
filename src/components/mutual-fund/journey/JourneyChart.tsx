@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import {
-  ResponsiveContainer,
   LineChart,
   Line,
   XAxis,
@@ -10,6 +9,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import SafeResponsiveContainer from "@/components/shared/SafeResponsiveContainer";
 import { formatCurrency, formatIndianAmount } from "@/utils/formatters";
 import { formatDisplayDate } from "@/utils/dates";
 import type {
@@ -110,6 +110,14 @@ export default function JourneyChart({
     return { yMin: computedMin, yMax: computedMax };
   }, [points]);
 
+  const dateToDisplayMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of points) {
+      map.set(p.date, p.displayDate);
+    }
+    return map;
+  }, [points]);
+
   const yTickFormatter = (val: number): string => {
     if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)} Cr`;
     if (val >= 100000) return `₹${(val / 100000).toFixed(0)} L`;
@@ -143,7 +151,7 @@ export default function JourneyChart({
       </div>
 
       <div className="w-full h-[310px] sm:h-[370px]">
-        <ResponsiveContainer width="100%" height="100%">
+        <SafeResponsiveContainer width="100%" height="100%">
           <LineChart
             key={`journey-chart-${points.length}-${points[0]?.date || ""}-${points[points.length - 1]?.date || ""}`}
             data={points}
@@ -156,7 +164,8 @@ export default function JourneyChart({
               opacity={0.6}
             />
             <XAxis
-              dataKey="displayDate"
+              dataKey="date"
+              tickFormatter={(val: string) => dateToDisplayMap.get(val) ?? val}
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
@@ -224,7 +233,7 @@ export default function JourneyChart({
               }}
             />
           </LineChart>
-        </ResponsiveContainer>
+        </SafeResponsiveContainer>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import { motion } from "framer-motion";
 import { Calendar } from "lucide-react";
 import { formatDisplayDate } from "@/utils/dates";
 import { JOURNEY_TIMEFRAME_OPTIONS } from "@/types/journey";
@@ -46,20 +47,29 @@ export default function JourneyFilterToolbar({
           <button
             key={opt.key}
             onClick={() => handleSelect(opt.key)}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all duration-150 ${
+            className={`relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors duration-150 ${
               isActive
-                ? "bg-teal-500/15 border border-teal-500/40 text-teal-300 shadow-sm shadow-teal-500/10"
+                ? "text-teal-300"
                 : "bg-slate-900/60 border border-slate-800/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 hover:border-slate-700/80"
             }`}
           >
-            {opt.key === "custom" && <Calendar className="w-3.5 h-3.5" />}
-            <span>{opt.label}</span>
-            {opt.key === "custom" && activeFilter === "custom" && (
-              <span className="text-[10px] text-teal-400 font-mono ml-0.5">
-                ({formatDisplayDate(customStartDate)} to{" "}
-                {formatDisplayDate(customEndDate)})
-              </span>
+            {isActive && (
+              <motion.span
+                layoutId="journey-active-filter-pill"
+                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                className="absolute inset-0 rounded-xl bg-teal-500/15 border border-teal-500/40 shadow-sm shadow-teal-500/10"
+              />
             )}
+            <span className="relative z-10 flex items-center gap-1.5">
+              {opt.key === "custom" && <Calendar className="w-3.5 h-3.5" />}
+              <span>{opt.label}</span>
+              {opt.key === "custom" && activeFilter === "custom" && (
+                <span className="text-[10px] text-teal-400 font-mono ml-0.5">
+                  ({formatDisplayDate(customStartDate)} to{" "}
+                  {formatDisplayDate(customEndDate)})
+                </span>
+              )}
+            </span>
           </button>
         );
       })}
