@@ -1,6 +1,8 @@
+import { cache } from "react";
 import { db } from "@/db/db";
 import { analysisLinks } from "@/db/schema";
 import { desc, eq, sql } from "drizzle-orm";
+import { getGlobalCache } from "@/lib/cacheRegistry";
 import type {
   AnalysisLink,
   CreateAnalysisLinkInput,
@@ -10,6 +12,13 @@ import type {
 import { scrapeLinkMetadata } from "@/helpers/linkScraper";
 
 let tableEnsured = false;
+const analysisLinksCache = getGlobalCache<string, AnalysisLink[]>(
+  "analysisLinks:all"
+);
+const inFlightAnalysisLinks = getGlobalCache<string, Promise<AnalysisLink[]>>(
+  "analysisLinks:inFlightLinks"
+);
+
 async function ensureAnalysisLinksTable(): Promise<void> {
   if (tableEnsured) return;
   try {
@@ -39,27 +48,63 @@ async function ensureAnalysisLinksTable(): Promise<void> {
   }
 }
 
+function clearAnalysisLinksCache(): void {
+  analysisLinksCache.clear();
+  inFlightAnalysisLinks.clear();
+}
+
 /**
  * Fetch all stored analysis links ordered by pinned status and creation date
  */
-export async function getAnalysisLinks(): Promise<AnalysisLink[]> {
-  await ensureAnalysisLinksTable();
-  try {
-    const rows = await db
-      .select()
-      .from(analysisLinks)
-      .orderBy(desc(analysisLinks.pinned), desc(analysisLinks.createdAt));
+export const getAnalysisLinks = cache(
+  async function getAnalysisLinks(): Promise<AnalysisLink[]> {
+    const cached = analysisLinksCache.get("all");
+    if (cached) {
+      return cached;
+    }
+    const inFlight = inFlightAnalysisLinks.get("all");
+    if (inFlight) {
+      return inFlight;
+    }
 
-    return rows.map((r) => ({
-      ...r,
-      createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : "",
-      updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : "",
-    }));
-  } catch (error) {
-    console.error("Error fetching analysis links:", error);
-    return [];
+    const promise = (async (): Promise<AnalysisLink[]> => {
+      try {
+        await ensureAnalysisLinksTable();
+        const rows = await db
+          .select({
+            id: analysisLinks.id,
+            url: analysisLinks.url,
+            title: analysisLinks.title,
+            description: analysisLinks.description,
+            domain: analysisLinks.domain,
+            faviconUrl: analysisLinks.faviconUrl,
+            category: analysisLinks.category,
+            pinned: analysisLinks.pinned,
+            createdAt: analysisLinks.createdAt,
+            updatedAt: analysisLinks.updatedAt,
+          })
+          .from(analysisLinks)
+          .orderBy(desc(analysisLinks.pinned), desc(analysisLinks.createdAt));
+
+        const result = rows.map((r) => ({
+          ...r,
+          createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : "",
+          updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : "",
+        }));
+        analysisLinksCache.set("all", result);
+        return result;
+      } catch (error) {
+        console.error("Error fetching analysis links:", error);
+        return [];
+      } finally {
+        inFlightAnalysisLinks.delete("all");
+      }
+    })();
+
+    inFlightAnalysisLinks.set("all", promise);
+    return promise;
   }
-}
+);
 
 /**
  * Calculate KPI summary stats for analysis links
@@ -98,8 +143,10 @@ export function calculateAnalysisLinksStats(
 export async function createAnalysisLink(
   input: CreateAnalysisLinkInput
 ): Promise<AnalysisLink> {
-  await ensureAnalysisLinksTable();
-  const metadata = await scrapeLinkMetadata(input.url);
+  const [, metadata] = await Promise.all([
+    ensureAnalysisLinksTable(),
+    scrapeLinkMetadata(input.url),
+  ]);
 
   const finalTitle = input.title?.trim() || metadata.title;
   const finalDescription = input.description?.trim() || metadata.description;
@@ -117,6 +164,8 @@ export async function createAnalysisLink(
       pinned: input.pinned ? 1 : 0,
     })
     .returning();
+
+  clearAnalysisLinksCache();
 
   return {
     ...inserted,
@@ -164,6 +213,8 @@ export async function updateAnalysisLink(
 
   if (!updated) return null;
 
+  clearAnalysisLinksCache();
+
   return {
     ...updated,
     createdAt: updated.createdAt
@@ -184,5 +235,9 @@ export async function deleteAnalysisLink(id: number): Promise<boolean> {
     .where(eq(analysisLinks.id, id))
     .returning();
 
-  return deleted.length > 0;
+  if (deleted.length > 0) {
+    clearAnalysisLinksCache();
+    return true;
+  }
+  return false;
 }

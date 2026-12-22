@@ -2,16 +2,15 @@
 
 import Image from "next/image";
 import { useState, useMemo, useTransition, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Globe } from "lucide-react";
 import toast from "react-hot-toast";
-import ConfirmationModal from "@/components/shared/ConfirmationModal";
 import AnalysisLinksHeader from "./AnalysisLinksHeader";
 import AnalysisLinksAddFormCard from "./AnalysisLinksAddFormCard";
 import AnalysisLinksToolbar from "./AnalysisLinksToolbar";
 import AnalysisLinksTableView from "./AnalysisLinksTableView";
 import AnalysisLinksBentoGrid from "./AnalysisLinksBentoGrid";
-import AnalysisLinksEditModal from "./AnalysisLinksEditModal";
 import {
   createAnalysisLinkApi,
   updateAnalysisLinkApi,
@@ -27,6 +26,16 @@ import type {
   CreateAnalysisLinkInput,
   UpdateAnalysisLinkInput,
 } from "@/types/analysisLinks";
+
+const AnalysisLinksEditModal = dynamic(
+  () => import("./AnalysisLinksEditModal"),
+  { ssr: false }
+);
+
+const ConfirmationModal = dynamic(
+  () => import("@/components/shared/ConfirmationModal"),
+  { ssr: false }
+);
 
 export default function AnalysisLinksClient({
   initialLinks,
@@ -428,55 +437,59 @@ export default function AnalysisLinksClient({
       )}
 
       {/* ── Edit Link Modal (Portaled) ── */}
-      <AnalysisLinksEditModal
-        isOpen={editingLink !== null}
-        link={editingLink}
-        onClose={() => setEditingLink(null)}
-        onUpdateLink={handleUpdateLink}
-        onLinkChange={setEditingLink}
-        isPending={isPending}
-      />
+      {editingLink !== null && (
+        <AnalysisLinksEditModal
+          isOpen={true}
+          link={editingLink}
+          onClose={() => setEditingLink(null)}
+          onUpdateLink={handleUpdateLink}
+          onLinkChange={setEditingLink}
+          isPending={isPending}
+        />
+      )}
 
       {/* ── Delete Confirmation Modal ── */}
-      <ConfirmationModal
-        isOpen={deletingLinkId !== null}
-        onClose={() => setDeletingLinkId(null)}
-        onConfirm={handleConfirmDelete}
-        title="Delete Market Link?"
-        description="Are you sure you want to remove this link? This action is permanent and cannot be undone."
-        confirmText="Delete Link"
-        cancelText="Cancel"
-        variant="danger"
-        isPending={isPending}
-      >
-        {itemToDelete && (
-          <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3.5 my-2 space-y-1.5 text-left">
-            <div className="flex items-center gap-2">
-              {itemToDelete.faviconUrl ? (
-                <Image
-                  src={itemToDelete.faviconUrl}
-                  alt=""
-                  width={16}
-                  height={16}
-                  unoptimized
-                  className="w-4 h-4 rounded-sm shrink-0 object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = "none";
-                  }}
-                />
-              ) : (
-                <Globe size={14} className="text-slate-500 shrink-0" />
-              )}
-              <span className="text-xs font-bold text-slate-200 line-clamp-1">
-                {itemToDelete.title}
-              </span>
+      {deletingLinkId !== null && (
+        <ConfirmationModal
+          isOpen={true}
+          onClose={() => setDeletingLinkId(null)}
+          onConfirm={handleConfirmDelete}
+          title="Delete Market Link?"
+          description="Are you sure you want to remove this link? This action is permanent and cannot be undone."
+          confirmText="Delete Link"
+          cancelText="Cancel"
+          variant="danger"
+          isPending={isPending}
+        >
+          {itemToDelete && (
+            <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3.5 my-2 space-y-1.5 text-left">
+              <div className="flex items-center gap-2">
+                {itemToDelete.faviconUrl ? (
+                  <Image
+                    src={itemToDelete.faviconUrl}
+                    alt=""
+                    width={16}
+                    height={16}
+                    unoptimized
+                    className="w-4 h-4 rounded-sm shrink-0 object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
+                  />
+                ) : (
+                  <Globe size={14} className="text-slate-500 shrink-0" />
+                )}
+                <span className="text-xs font-bold text-slate-200 line-clamp-1">
+                  {itemToDelete.title}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 line-clamp-1 break-all">
+                {itemToDelete.url}
+              </p>
             </div>
-            <p className="text-[11px] text-slate-400 line-clamp-1 break-all">
-              {itemToDelete.url}
-            </p>
-          </div>
-        )}
-      </ConfirmationModal>
+          )}
+        </ConfirmationModal>
+      )}
     </div>
   );
 }

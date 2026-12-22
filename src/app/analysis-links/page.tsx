@@ -1,10 +1,6 @@
 import { Suspense } from "react";
-import {
-  getAnalysisLinks,
-  calculateAnalysisLinksStats,
-} from "@/lib/analysisLinksService";
-import AnalysisLinksClient from "@/components/analysis-links/AnalysisLinksClient";
-import type { AnalysisLinksPageProps } from "@/types/analysisLinks";
+import Loading from "@/components/shared/Loading";
+import AnalysisLinksLoader from "@/components/analysis-links/AnalysisLinksLoader";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -13,13 +9,17 @@ export const metadata = {
     "Curated collection of market research tools, stock screeners, and analysis links",
 };
 
-export default async function AnalysisLinksPage({}: AnalysisLinksPageProps) {
-  const links = await getAnalysisLinks();
-  const stats = calculateAnalysisLinksStats(links);
-
+export default function AnalysisLinksPage() {
   return (
-    <Suspense fallback={null}>
-      <AnalysisLinksClient initialLinks={links} stats={stats} />
+    <Suspense
+      fallback={
+        <Loading
+          title="Loading Analysis Links"
+          subtitle="Fetching curated market tools & screeners..."
+        />
+      }
+    >
+      <AnalysisLinksLoader />
     </Suspense>
   );
 }
