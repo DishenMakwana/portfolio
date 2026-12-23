@@ -2,6 +2,8 @@ import sys
 import json
 import urllib.request
 import re
+import requests
+from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
 def get_groww_stock_slug(symbol):
@@ -83,13 +85,145 @@ def calculate_growth_from_statements(financial_statement):
 
     return growth
 
+
+def parse_screener_num(val_str):
+    if not val_str or val_str.strip() in ('', '--', '-'):
+        return None
+    cleaned = re.sub(r'[^\d.-]', '', val_str.replace(',', ''))
+    if not cleaned or cleaned in ('-', '.', '-.'):
+        return None
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+
+def fetch_screener_ebitda(symbol):
+    """Fetch EBITDA (Operating Profit TTM), OPM %, EBITDA growth, and ROCE from Screener.in.
+
+    Fail-soft: returns None values on network/parse issues or for banks/NBFCs
+    (detected when the P&L table exposes 'Financing Profit' without 'Operating Profit').
+    """
+    empty = {
+        "ebitdaTtm": None,
+        "ebitdaMargin": None,
+        "ebitdaGrowth1Y": None,
+        "ebitdaGrowth3Y": None,
+        "roce": None,
+    }
+    clean_sym = symbol.replace('.NS', '').replace('.BO', '').replace('.BSE', '').replace('.NSE', '').strip().upper()
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+    }
+
+    soup = None
+    for suffix in ('consolidated/', ''):
+        url = f"https://www.screener.in/company/{clean_sym}/{suffix}"
+        try:
+            resp = requests.get(url, headers=headers, timeout=12)
+            if resp.status_code != 200:
+                continue
+            candidate = BeautifulSoup(resp.text, 'lxml')
+            if candidate.select_one('#profit-loss table tbody tr'):
+                soup = candidate
+                break
+        except Exception as e:
+            sys.stderr.write(f"Screener.in fetch warning ({url}): {e}\n")
+
+    if soup is None:
+        return empty
+
+    result = dict(empty)
+
+    # Top ratios: ROCE %
+    for li in soup.select('#top-ratios li'):
+        name_el = li.select_one('.name')
+        val_el = li.select_one('.value')
+        if not name_el or not val_el:
+            continue
+        if name_el.get_text(' ', strip=True).lower() == 'roce':
+            result['roce'] = parse_screener_num(val_el.get_text(' ', strip=True))
+            break
+
+    pl_section = soup.select_one('#profit-loss')
+    if not pl_section:
+        return result
+
+    col_headers = [th.get_text(' ', strip=True) for th in pl_section.select('table thead th')]
+    if len(col_headers) > 1:
+        col_headers = col_headers[1:]
+
+    pl_rows = {}
+    for tr in pl_section.select('table tbody tr'):
+        tds = [td.get_text(' ', strip=True) for td in tr.select('td')]
+        if len(tds) < 2:
+            continue
+        label = re.sub(r'\s*\+\s*$', '', tds[0]).strip().lower()
+        pl_rows[label] = tds[1:]
+
+    # Bank / NBFC guard: banks report Financing Profit rather than Operating Profit
+    if 'financing profit' in pl_rows and 'operating profit' not in pl_rows:
+        return result
+
+    op_row = pl_rows.get('operating profit')
+    if not op_row:
+        return result
+
+    sales_row = pl_rows.get('sales') or pl_rows.get('revenue') or []
+    opm_row = pl_rows.get('opm %') or []
+
+    # Map column index -> (header, op_val)
+    annual_vals = []
+    ttm_idx = None
+    for idx, hdr in enumerate(col_headers):
+        val = parse_screener_num(op_row[idx]) if idx < len(op_row) else None
+        if hdr.strip().upper() == 'TTM':
+            ttm_idx = idx
+        elif re.search(r'\b20\d{2}\b', hdr) and val is not None:
+            annual_vals.append((hdr, val))
+
+    # TTM EBITDA (fallback to latest annual if TTM column missing)
+    pick_idx = ttm_idx if (ttm_idx is not None and ttm_idx < len(op_row) and parse_screener_num(op_row[ttm_idx]) is not None) else (len(op_row) - 1)
+    ebitda_ttm = parse_screener_num(op_row[pick_idx]) if pick_idx >= 0 else None
+    result['ebitdaTtm'] = round(ebitda_ttm, 2) if ebitda_ttm is not None else None
+
+    # EBITDA Margin (prefer precise Operating Profit / Sales * 100 over rounded integer OPM %)
+    sales_val = parse_screener_num(sales_row[pick_idx]) if (0 <= pick_idx < len(sales_row)) else None
+    if ebitda_ttm is not None and sales_val is not None and sales_val > 0:
+        result['ebitdaMargin'] = round((ebitda_ttm / sales_val) * 100, 2)
+    elif 0 <= pick_idx < len(opm_row):
+        opm_val = parse_screener_num(opm_row[pick_idx])
+        result['ebitdaMargin'] = round(opm_val, 2) if opm_val is not None else None
+
+    # 1Y YoY Growth (latest annual vs previous annual, excluding TTM)
+    if len(annual_vals) >= 2:
+        latest_val = annual_vals[-1][1]
+        prev_val = annual_vals[-2][1]
+        if prev_val != 0:
+            yoy_1y = ((latest_val - prev_val) / abs(prev_val)) * 100
+            result['ebitdaGrowth1Y'] = f"{yoy_1y:+.1f}%"
+
+    # 3Y CAGR
+    if len(annual_vals) >= 4:
+        latest_val = annual_vals[-1][1]
+        base_val = annual_vals[-4][1]
+        if base_val > 0 and latest_val > 0:
+            cagr_3y = ((latest_val / base_val) ** (1 / 3) - 1) * 100
+            result['ebitdaGrowth3Y'] = f"{cagr_3y:+.1f}%"
+
+    return result
+
 def scrape_stock_data(symbol):
     slug = get_groww_stock_slug(symbol)
     url = f"https://groww.in/stocks/{slug}"
     sys.stderr.write(f"Scraping Groww stock URL: {url}\n")
     
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        try:
+            browser = p.chromium.launch(headless=True)
+        except Exception as launch_err:
+            sys.stderr.write(f"Default Chromium launch failed ({launch_err}); falling back to system Chrome...\n")
+            browser = p.chromium.launch(headless=True, channel="chrome")
         page = browser.new_page(
             user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
         )
@@ -159,6 +293,9 @@ def scrape_stock_data(symbol):
         
         # Financial Growth
         growth = calculate_growth_from_statements(stmt_v2)
+
+        # EBITDA & ROCE enrichment from Screener.in (fail-soft)
+        screener_metrics = fetch_screener_ebitda(symbol)
         
         # Price Range
         nse_p = price_data.get('nse') or price_data.get('bse') or {}
@@ -209,6 +346,11 @@ def scrape_stock_data(symbol):
             "revenueGrowth3Y": growth['revenueGrowth3Y'],
             "profitGrowth1Y": growth['profitGrowth1Y'],
             "profitGrowth3Y": growth['profitGrowth3Y'],
+            "ebitdaTtm": screener_metrics['ebitdaTtm'],
+            "ebitdaMargin": screener_metrics['ebitdaMargin'],
+            "ebitdaGrowth1Y": screener_metrics['ebitdaGrowth1Y'],
+            "ebitdaGrowth3Y": screener_metrics['ebitdaGrowth3Y'],
+            "roce": screener_metrics['roce'],
             "yearHigh": year_high,
             "yearLow": year_low,
             "shareholding": latest_sh,
