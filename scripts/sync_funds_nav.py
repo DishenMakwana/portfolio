@@ -13,6 +13,8 @@ import requests
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_values
 
+from refresh_mvs import refresh_all_materialized_views
+
 BATCH_CHUNK_SIZE = 500
 INTER_REQUEST_DELAY_SEC = 0.06
 DEFAULT_BENCHMARK_CODE = "120716"
@@ -539,6 +541,10 @@ def main():
                     stats["synced"] += 1
                 else:
                     stats["failed"] += 1
+
+        if not dry_run and stats["synced"] > 0:
+            print("\nRefreshing Materialized Views...")
+            refresh_all_materialized_views(conn, trigger_source="cli_sync_funds_nav")
 
         duration_sec = round(time.time() - start_time, 1)
 

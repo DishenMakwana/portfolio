@@ -11,10 +11,44 @@ import sys
 import re
 import time
 import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import requests
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_values
+from refresh_mvs import refresh_all_materialized_views
+
+_thread_local = threading.local()
+
+
+def _get_http_session() -> requests.Session:
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        _thread_local.session = sess
+    return sess
+
+
+class _RateLimiter:
+    def __init__(self, min_interval_sec: float):
+        self._interval = max(0.0, min_interval_sec)
+        self._lock = threading.Lock()
+        self._next_at = 0.0
+
+    def wait(self) -> None:
+        if self._interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            if now < self._next_at:
+                sleep_for = self._next_at - now
+                self._next_at += self._interval
+            else:
+                sleep_for = 0.0
+                self._next_at = now + self._interval
+        if sleep_for > 0:
+            time.sleep(sleep_for)
 
 # ANSI Color Codes
 CLR_RESET = "\033[0m"
@@ -27,7 +61,7 @@ CLR_RED = "\033[31m"
 CLR_MAGENTA = "\033[35m"
 CLR_BLUE = "\033[34m"
 
-DEFAULT_DELAY_MS = 150
+DEFAULT_DELAY_MS = 220
 BATCH_CHUNK_SIZE = 500
 DEFAULT_BENCHMARK_CODE = "120716"
 DEFAULT_BENCHMARK_NAME = "UTI Nifty 50 Index Fund Direct Growth"
@@ -176,15 +210,18 @@ def from_amfi_date_to_dmy(amfi_date_str):
         return None
     return f"{day}-{mon}-{year}"
 
-def fetch_mf_api(code):
+def fetch_mf_api(code, limiter=None):
     url = f"https://api.mfapi.in/mf/{code}"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json",
     }
-    for attempt in range(3):
+    sess = _get_http_session()
+    for attempt in range(4):
         try:
-            r = requests.get(url, headers=headers, timeout=18)
+            if limiter is not None:
+                limiter.wait()
+            r = sess.get(url, headers=headers, timeout=18)
             if r.status_code == 200:
                 data = r.json()
                 if data and "data" in data and len(data["data"]) > 0:
@@ -192,7 +229,9 @@ def fetch_mf_api(code):
             elif r.status_code == 404:
                 return None
         except Exception:
-            time.sleep(0.5)
+            pass
+        if attempt < 3:
+            time.sleep(1.5 * (2**attempt))
     return None
 
 def fetch_amfi_sif_history(from_dmy=None, to_dmy=None):
@@ -257,16 +296,19 @@ def fetch_amfi_sif_history(from_dmy=None, to_dmy=None):
         print(f"  {CLR_YELLOW}[WARN]{CLR_RESET} SIF AMFI fetch failed: {e}")
     return []
 
-def fetch_yahoo_stock(ticker):
+def fetch_yahoo_stock(ticker, limiter=None):
     now_sec = int(time.time())
     url = f"https://query2.finance.yahoo.com/v8/finance/chart/{ticker}?range=1mo&interval=1d"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Accept": "application/json",
     }
-    for attempt in range(3):
+    sess = _get_http_session()
+    for attempt in range(4):
         try:
-            r = requests.get(url, headers=headers, timeout=20)
+            if limiter is not None:
+                limiter.wait()
+            r = sess.get(url, headers=headers, timeout=20)
             if r.status_code == 200:
                 res_json = r.json()
                 res = res_json.get("chart", {}).get("result", [])
@@ -318,7 +360,9 @@ def fetch_yahoo_stock(ticker):
                     "latest_date": rows[0]["date"] if rows else None,
                 }
         except Exception:
-            time.sleep(0.5)
+            pass
+        if attempt < 3:
+            time.sleep(1.5 * (2**attempt))
     return None
 
 def discover_all_instruments(conn, specific_code=None):
@@ -795,18 +839,21 @@ def main():
     parser = argparse.ArgumentParser(description="Incremental NAV & Stock Sync Engine")
     parser.add_argument("--dry-run", action="store_true", help="Simulate run without writing to database")
     parser.add_argument("--delay-ms", type=int, default=DEFAULT_DELAY_MS, help=f"Inter-fund delay in ms (default: {DEFAULT_DELAY_MS})")
+    parser.add_argument("--concurrency", type=int, default=3, help="Concurrent HTTP workers for NAV/stock fetching (default: 3)")
     parser.add_argument("--code", type=str, default=None, help="Sync specific scheme code or stock ticker only")
     parser.add_argument("--skip-stocks", action="store_true", help="Skip syncing active stocks")
     parser.add_argument("--skip-funds", action="store_true", help="Skip syncing mutual funds")
     args = parser.parse_args()
+    concurrency = max(1, min(args.concurrency, 16))
 
     mode_str = f"{CLR_YELLOW}DRY-RUN (No DB Writes){CLR_RESET}" if args.dry_run else f"{CLR_GREEN}LIVE (Sync to Database){CLR_RESET}"
     now_ist = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     log_header("PORTFOLIO INCREMENTAL NAV & STOCK SYNC ENGINE")
-    print(f"  * Mode:       {mode_str}")
-    print(f"  * Started At: {now_ist} IST")
-    print(f"  * Fund Delay: {args.delay_ms} ms")
+    print(f"  * Mode:        {mode_str}")
+    print(f"  * Started At:  {now_ist} IST")
+    print(f"  * Fund Delay:  {args.delay_ms} ms")
+    print(f"  * Concurrency: {concurrency} workers")
     if args.code:
         print(f"  * Filter:     Single Code [{args.code}]")
 
@@ -830,7 +877,8 @@ def main():
     total_stock_failed = 0
     total_stock_points = 0
 
-    delay_sec = max(args.delay_ms, 10) / 1000.0
+    delay_sec = max(args.delay_ms, 50) / 1000.0
+    http_limiter = _RateLimiter(delay_sec)
 
     # 2. Sync Mutual Funds
     if not args.skip_funds and len(funds) > 0:
@@ -846,6 +894,37 @@ def main():
 
         today_iso = datetime.now().strftime("%Y-%m-%d")
 
+        # Pre-fetch DB latest dates on main thread, then fetch MFAPI concurrently
+        fund_db_dates = {}
+        non_sif_codes = []
+        for item in funds:
+            code = item["code"]
+            fund_db_dates[code] = get_fund_latest_db_date(conn, code)
+            if not item["is_sif"]:
+                non_sif_codes.append(code)
+
+        mf_api_cache = {}
+        if non_sif_codes:
+            with ThreadPoolExecutor(max_workers=concurrency) as executor:
+                future_to_code = {
+                    executor.submit(fetch_mf_api, code, http_limiter): code
+                    for code in non_sif_codes
+                }
+                for fut in as_completed(future_to_code):
+                    c_code = future_to_code[fut]
+                    try:
+                        mf_api_cache[c_code] = fut.result()
+                    except Exception:
+                        mf_api_cache[c_code] = None
+
+            failed_mf_codes = [c for c in non_sif_codes if not mf_api_cache.get(c)]
+            if failed_mf_codes:
+                print(f"  {CLR_YELLOW}↻ Retrying {len(failed_mf_codes)} throttled MF requests sequentially after cooldown...{CLR_RESET}")
+                time.sleep(2.0)
+                for r_code in failed_mf_codes:
+                    mf_api_cache[r_code] = fetch_mf_api(r_code)
+                    time.sleep(max(0.35, delay_sec))
+
         for idx, item in enumerate(funds, 1):
             code = item["code"]
             name = item["name"]
@@ -853,7 +932,7 @@ def main():
             sources_str = ",".join(sorted(item["sources"]))
             pct = (idx / len(funds)) * 100
 
-            max_date_iso, max_date_dmy, count = get_fund_latest_db_date(conn, code)
+            max_date_iso, max_date_dmy, count = fund_db_dates[code]
 
             prefix = f"  [{idx:3d}/{len(funds):3d}] ({pct:5.1f}%) {CLR_BOLD}{code}{CLR_RESET} {name[:34]:<34} [{sources_str}]"
 
@@ -927,12 +1006,11 @@ def main():
                     total_mf_uptodate += 1
 
             else:
-                # Regular MF or Benchmark
-                api_data = fetch_mf_api(code)
+                # Regular MF or Benchmark (already fetched concurrently)
+                api_data = mf_api_cache.get(code)
                 if not api_data or "data" not in api_data or not api_data["data"]:
                     print(f"{prefix} -> {CLR_RED}[API ERROR]{CLR_RESET} 0 points returned")
                     total_mf_failed += 1
-                    time.sleep(delay_sec)
                     continue
 
                 api_history = api_data["data"]
@@ -962,12 +1040,39 @@ def main():
                     print(f"{prefix} -> {CLR_DIM}[UP-TO-DATE]{CLR_RESET} DB at {max_date_dmy}")
                     total_mf_uptodate += 1
 
-            # Inter-fund delay
-            time.sleep(delay_sec)
-
     # 3. Sync Active Stocks
     if not args.skip_stocks and len(active_stocks) > 0:
         log_section(f"3. SYNCING ACTIVE STOCK VALUES & HOLDINGS ({len(active_stocks)} Tickers)")
+
+        stock_db_dates = {}
+        listed_tickers = []
+        for stock in active_stocks:
+            if not is_unlisted_stock(stock["ticker"], stock["name"]):
+                t = stock["ticker"]
+                stock_db_dates[t] = get_stock_latest_db_date(conn, t)
+                listed_tickers.append(t)
+
+        yahoo_cache = {}
+        if listed_tickers:
+            with ThreadPoolExecutor(max_workers=concurrency) as executor:
+                future_to_ticker = {
+                    executor.submit(fetch_yahoo_stock, t, http_limiter): t
+                    for t in listed_tickers
+                }
+                for fut in as_completed(future_to_ticker):
+                    tk = future_to_ticker[fut]
+                    try:
+                        yahoo_cache[tk] = fut.result()
+                    except Exception:
+                        yahoo_cache[tk] = None
+
+            failed_tickers = [t for t in listed_tickers if not yahoo_cache.get(t)]
+            if failed_tickers:
+                print(f"  {CLR_YELLOW}↻ Retrying {len(failed_tickers)} failed stock tickers sequentially after cooldown...{CLR_RESET}")
+                time.sleep(2.0)
+                for r_tk in failed_tickers:
+                    yahoo_cache[r_tk] = fetch_yahoo_stock(r_tk)
+                    time.sleep(max(0.35, delay_sec))
 
         for idx, stock in enumerate(active_stocks, 1):
             ticker = stock["ticker"]
@@ -983,13 +1088,12 @@ def main():
                 total_stock_skipped += 1
                 continue
 
-            max_date_iso, max_date_dmy, count = get_stock_latest_db_date(conn, ticker)
+            max_date_iso, max_date_dmy, count = stock_db_dates[ticker]
 
-            yahoo_data = fetch_yahoo_stock(ticker)
+            yahoo_data = yahoo_cache.get(ticker)
             if not yahoo_data or not yahoo_data.get("current_price"):
                 print(f"{prefix} -> {CLR_RED}[YAHOO FAILED]{CLR_RESET} Unable to fetch price")
                 total_stock_failed += 1
-                time.sleep(delay_sec)
                 continue
 
             curr_price = yahoo_data["current_price"]
@@ -1017,7 +1121,10 @@ def main():
                     print(f"      {CLR_CYAN}└─ Inserted {len(new_history)} missing dates:{CLR_RESET} [{new_history[-1]['date']} .. {new_history[0]['date']}]")
             else:
                 print(f"{prefix} -> {CLR_GREEN}[UPDATED]{CLR_RESET} Holding Price: ₹{curr_price:,.2f} (History up-to-date at {max_date_dmy})")
-            time.sleep(delay_sec)
+
+    if not args.dry_run and (total_mf_points + total_stock_points > 0 or total_stock_updated > 0):
+        log_section("4. REFRESHING MATERIALIZED VIEWS")
+        refresh_all_materialized_views(conn)
 
     elapsed = time.time() - start_time
     conn.close()

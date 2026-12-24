@@ -261,6 +261,10 @@ def main():
         print(f" Total NAV Rows Upserted: {total_rows:,}")
         print("=========================================================================\n")
 
+        if total_rows > 0:
+            from refresh_mvs import refresh_all_materialized_views
+            refresh_all_materialized_views(conn)
+
     finally:
         conn.close()
 

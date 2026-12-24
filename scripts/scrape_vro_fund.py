@@ -176,8 +176,8 @@ def save_vro_analytics(scheme_code: str, scheme_name: str, category_name: str, v
             vro_url = COALESCE(%s, vro_url),
             benchmark_name = COALESCE(benchmark_name, %s),
             updated_at = NOW() 
-        WHERE scheme_code = %s;
-    """, (vro_url, vro_benchmark, scheme_code))
+        WHERE scheme_code = %s OR scheme_code = %s;
+    """, (vro_url, vro_benchmark, scheme_code, f"w_{scheme_code}"))
     
     # 2. Extract marketCap if available from VRO portfolio
     vro_market_cap = portfolio_data.get("marketCap") if portfolio_data else None
@@ -298,19 +298,44 @@ async def scrape_risk(context, clean_base: str):
                 continue
             header_str = " ".join(t[0]).lower()
             if "mean return" in header_str or "std dev" in header_str or "sharpe" in header_str:
+                headers = [h.lower().strip() for h in t[0]]
+                col_map = {}
+                for idx, h in enumerate(headers):
+                    if idx == 0:
+                        continue
+                    if "mean return" in h:
+                        col_map["meanReturn"] = idx
+                    elif "std dev" in h or "standard deviation" in h:
+                        col_map["stdDev"] = idx
+                    elif "sharpe" in h:
+                        col_map["sharpe"] = idx
+                    elif "sortino" in h:
+                        col_map["sortino"] = idx
+                    elif "beta" in h:
+                        col_map["beta"] = idx
+                    elif "alpha" in h:
+                        col_map["alpha"] = idx
+                    elif "information ratio" in h:
+                        col_map["informationRatio"] = idx
+
+                def get_cell(row, key, default_idx):
+                    idx = col_map.get(key, default_idx)
+                    return row[idx].strip() if idx is not None and idx < len(row) else ""
+
                 for r in t[1:]:
-                    if len(r) >= 7:
-                        row_label = r[0] or (r[1] if len(r) > 7 else "Measure")
-                        risk_rows.append({
-                            "label": row_label,
-                            "meanReturn": r[1] if len(r) > 1 else "",
-                            "stdDev": r[2] if len(r) > 2 else "",
-                            "sharpe": r[3] if len(r) > 3 else "",
-                            "sortino": r[4] if len(r) > 4 else "",
-                            "beta": r[5] if len(r) > 5 else "",
-                            "alpha": r[6] if len(r) > 6 else "",
-                            "informationRatio": r[7] if len(r) > 7 else ""
-                        })
+                    if not r or len(r) < 2:
+                        continue
+                    row_label = r[0].strip() or "Measure"
+                    risk_rows.append({
+                        "label": row_label,
+                        "meanReturn": get_cell(r, "meanReturn", 1),
+                        "stdDev": get_cell(r, "stdDev", 2),
+                        "sharpe": get_cell(r, "sharpe", 3),
+                        "sortino": get_cell(r, "sortino", 4),
+                        "beta": get_cell(r, "beta", 5),
+                        "alpha": get_cell(r, "alpha", 6 if len(r) > 6 else None),
+                        "informationRatio": get_cell(r, "informationRatio", 7 if len(r) > 7 else None)
+                    })
                 break
 
         await page.close()
@@ -869,7 +894,10 @@ async def main():
 
     try:
         if args.scheme_code:
+            args.force = True
             clean_code = args.scheme_code.replace("w_", "").replace("sold_", "").strip()
+            if args.vro_url and args.vro_url.strip():
+                save_vro_url(clean_code, args.vro_url.strip())
             cur.execute("""
                 SELECT s.scheme_code_api, s.name, s.category,
                        COALESCE(wfa.vro_url, s.vro_url) as vro_url,
@@ -893,14 +921,17 @@ async def main():
                 WHERE ws.scheme_code = %s
             """, (clean_code, clean_code, clean_code))
             rows = cur.fetchall()
+            seen_codes = set()
             for r in rows:
-                schemes_to_scrape.append({
-                    "schemeCode": r[0],
-                    "schemeName": r[1],
-                    "category": r[2],
-                    "vroUrl": args.vro_url or r[3],
-                    "lastSyncedAt": r[4]
-                })
+                if r[0] not in seen_codes:
+                    seen_codes.add(r[0])
+                    schemes_to_scrape.append({
+                        "schemeCode": r[0],
+                        "schemeName": r[1],
+                        "category": r[2],
+                        "vroUrl": args.vro_url or r[3],
+                        "lastSyncedAt": r[4]
+                    })
             if not schemes_to_scrape:
                 # AMFI fallback lookup
                 try:
@@ -1066,7 +1097,11 @@ async def main():
     print(f"  * Skipped (ULIP / Non-MF):  {CLR_YELLOW}{stats['skipped']} skipped{CLR_RESET}")
     print(f"  * Failed / Page Error:      {CLR_RED if stats['failed'] > 0 else CLR_RESET}{stats['failed']} failed{CLR_RESET}")
     print(f"  * Total Execution Time:     {CLR_BOLD}{elapsed:.2f} seconds{CLR_RESET}")
-    print(f"  * Final Status:             {CLR_BOLD}{CLR_GREEN}COMPLETED SUCCESSFULLY{CLR_RESET}\n")
+    if args.scheme_code and stats["failed"] > 0 and stats["updated"] == 0:
+        print(f"  * Final Status:             {CLR_BOLD}{CLR_RED}FAILED{CLR_RESET}\n")
+        sys.exit(1)
+    else:
+        print(f"  * Final Status:             {CLR_BOLD}{CLR_GREEN}COMPLETED SUCCESSFULLY{CLR_RESET}\n")
 
 if __name__ == "__main__":
     asyncio.run(main())

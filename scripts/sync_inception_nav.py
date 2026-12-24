@@ -21,11 +21,44 @@ import sys
 import re
 import time
 import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import requests
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_values
 from dotenv import load_dotenv
+
+_thread_local = threading.local()
+
+
+def _get_http_session() -> requests.Session:
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        _thread_local.session = sess
+    return sess
+
+
+class _RateLimiter:
+    def __init__(self, min_interval_sec: float):
+        self._interval = max(0.0, min_interval_sec)
+        self._lock = threading.Lock()
+        self._next_at = 0.0
+
+    def wait(self) -> None:
+        if self._interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            if now < self._next_at:
+                sleep_for = self._next_at - now
+                self._next_at += self._interval
+            else:
+                sleep_for = 0.0
+                self._next_at = now + self._interval
+        if sleep_for > 0:
+            time.sleep(sleep_for)
 
 load_dotenv(".env.local")
 load_dotenv(".env")
@@ -40,7 +73,7 @@ CLR_RED = "\033[31m"
 CLR_MAGENTA = "\033[35m"
 CLR_BLUE = "\033[34m"
 
-DEFAULT_DELAY_MS = 150
+DEFAULT_DELAY_MS = 220
 BATCH_CHUNK_SIZE = 500
 DEFAULT_BENCHMARK_CODE = "120716"
 DEFAULT_BENCHMARK_NAME = "UTI Nifty 50 Index Fund Direct Growth"
@@ -158,15 +191,18 @@ def from_amfi_date_to_dmy(amfi_date_str):
         return None
     return f"{day}-{mon}-{year}"
 
-def fetch_mf_api(code):
+def fetch_mf_api(code, limiter=None):
     url = f"https://api.mfapi.in/mf/{code}"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json",
     }
-    for attempt in range(3):
+    sess = _get_http_session()
+    for attempt in range(4):
         try:
-            r = requests.get(url, headers=headers, timeout=18)
+            if limiter is not None:
+                limiter.wait()
+            r = sess.get(url, headers=headers, timeout=18)
             if r.status_code == 200:
                 data = r.json()
                 if data and "data" in data and len(data["data"]) > 0:
@@ -174,10 +210,12 @@ def fetch_mf_api(code):
             elif r.status_code == 404:
                 return None
         except Exception:
-            time.sleep(0.5)
+            pass
+        if attempt < 3:
+            time.sleep(1.5 * (2**attempt))
     return None
 
-def fetch_upvaly_factsheet(isin):
+def fetch_upvaly_factsheet(isin, limiter=None):
     if not isin:
         return None
     url = f"https://groww.in/v1/api/data/mf/web/v1/scheme/isin/{isin}"
@@ -185,8 +223,11 @@ def fetch_upvaly_factsheet(isin):
         "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
         "Accept": "application/json",
     }
+    sess = _get_http_session()
     try:
-        r = requests.get(url, headers=headers, timeout=10)
+        if limiter is not None:
+            limiter.wait()
+        r = sess.get(url, headers=headers, timeout=10)
         if r.status_code == 200:
             return r.json()
     except Exception:
@@ -667,7 +708,26 @@ def resolve_unlisted_stock(conn, inst):
         "history": rows,
     }
 
-def backfill_instrument(conn, inst, sif_records_cache=None, dry_run=False):
+def _prefetch_candidate_http(inst, limiter=None):
+    if inst.get("is_unlisted") or inst.get("is_sif"):
+        return {}
+    code = inst["code"]
+    asset_type = inst["asset_type"]
+    if asset_type in ["MF", "BENCHMARK"]:
+        api_data = fetch_mf_api(code, limiter=limiter)
+        factsheet = None
+        if api_data and api_data.get("data"):
+            meta = api_data.get("meta", {})
+            isin = meta.get("isin_growth") or meta.get("isin_div_reinvestment")
+            if isin:
+                factsheet = fetch_upvaly_factsheet(isin, limiter=limiter)
+        return {"api_data": api_data, "factsheet": factsheet}
+    if asset_type == "STOCK":
+        return {"stock_data": fetch_yahoo_stock_full_history(code)}
+    return {}
+
+
+def backfill_instrument(conn, inst, sif_records_cache=None, dry_run=False, prefetched=None):
     code = inst["code"]
     name = inst["name"]
     source = inst["source"]
@@ -719,7 +779,7 @@ def backfill_instrument(conn, inst, sif_records_cache=None, dry_run=False):
             print(f"  {CLR_YELLOW}[WARN]{CLR_RESET} SIF not found on AMFI portal, keeping existing NAV points.")
 
     elif asset_type in ["MF", "BENCHMARK"]:
-        api_data = fetch_mf_api(code)
+        api_data = prefetched.get("api_data") if prefetched is not None else fetch_mf_api(code)
         if api_data and "data" in api_data and api_data["data"]:
             raw_history = api_data["data"]
             # Earliest record is at the end of MFAPI data array
@@ -738,7 +798,7 @@ def backfill_instrument(conn, inst, sif_records_cache=None, dry_run=False):
             # Check Upvaly factsheet for official inception date
             isin = meta.get("isin_growth") or meta.get("isin_div_reinvestment")
             if isin:
-                factsheet = fetch_upvaly_factsheet(isin)
+                factsheet = prefetched.get("factsheet") if prefetched is not None else fetch_upvaly_factsheet(isin)
                 if factsheet:
                     f_inc = parse_date_to_iso(factsheet.get("inceptionDate"))
                     if f_inc:
@@ -758,7 +818,7 @@ def backfill_instrument(conn, inst, sif_records_cache=None, dry_run=False):
                     meta_info["exit_load"] = factsheet.get("exitLoadMessage")
 
     elif asset_type == "STOCK":
-        stock_data = fetch_yahoo_stock_full_history(code)
+        stock_data = prefetched.get("stock_data") if prefetched is not None else fetch_yahoo_stock_full_history(code)
         if stock_data:
             inception_date = stock_data["inception_date"]
             history_points = stock_data["history"]
@@ -1009,7 +1069,9 @@ def main():
     parser.add_argument("--code", type=str, default=None, help="Sync specific scheme code or stock ticker only")
     parser.add_argument("--source", type=str, default="all", choices=["all", "core", "zerodha", "msfl", "watchlist", "benchmark"], help="Filter by source database table")
     parser.add_argument("--delay-ms", type=int, default=DEFAULT_DELAY_MS, help=f"Inter-request delay in ms (default: {DEFAULT_DELAY_MS})")
+    parser.add_argument("--concurrency", type=int, default=3, help="Concurrent HTTP workers for NAV fetching (default: 3)")
     args = parser.parse_args()
+    concurrency = max(1, min(args.concurrency, 16))
 
     # Dry-run is default unless --live is specified
     is_dry_run = not args.live or args.dry_run
@@ -1071,11 +1133,31 @@ def main():
     success_count = 0
     fail_count = 0
 
+    http_limiter = _RateLimiter(max(0.05, args.delay_ms / 1000.0))
+    prefetched_map = {}
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        fut_to_idx = {
+            executor.submit(_prefetch_candidate_http, c, http_limiter): idx
+            for idx, c in enumerate(candidates, start=1)
+        }
+        for fut in as_completed(fut_to_idx):
+            c_idx = fut_to_idx[fut]
+            try:
+                prefetched_map[c_idx] = fut.result()
+            except Exception:
+                prefetched_map[c_idx] = {}
+
     for idx, c in enumerate(candidates, start=1):
         prefix = f"[{idx}/{len(candidates)}] [{c['source'].upper()}] {c['code']}"
         print(f"\n{CLR_BOLD}{prefix}{CLR_RESET} ({c['name']}):")
 
-        ok, msg = backfill_instrument(conn, c, sif_records_cache=sif_cache, dry_run=is_dry_run)
+        ok, msg = backfill_instrument(
+            conn,
+            c,
+            sif_records_cache=sif_cache,
+            dry_run=is_dry_run,
+            prefetched=prefetched_map.get(idx),
+        )
         if ok:
             print(f"  {CLR_GREEN}✓ {msg}{CLR_RESET}")
             success_count += 1
@@ -1084,9 +1166,6 @@ def main():
             print(f"  {CLR_RED}✗ {msg}{CLR_RESET}")
             fail_count += 1
             results.append((c, "FAILED", msg))
-
-        if args.delay_ms > 0:
-            time.sleep(args.delay_ms / 1000.0)
 
     # 4. Summary Report
     log_header("Execution Summary")
@@ -1100,9 +1179,14 @@ def main():
     if is_dry_run:
         print(f"\n{CLR_YELLOW}NOTE: This was a DRY-RUN. Run with --live to write inception dates and NAVs to database.{CLR_RESET}")
     else:
+        if success_count > 0:
+            log_section("4. Refreshing Materialized Views")
+            refresh_all_materialized_views(conn)
         print(f"\n{CLR_GREEN}✓ Live sync complete. Inception dates recorded and NAV history backfilled.{CLR_RESET}")
 
     conn.close()
+
+from refresh_mvs import refresh_all_materialized_views
 
 if __name__ == "__main__":
     main()
