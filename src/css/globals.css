@@ -484,6 +484,50 @@ body {
   animation: pulse-subtle 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+@keyframes spin-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spin-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes pulse-core {
+  0%, 100% { transform: scale(0.9); }
+  50% { transform: scale(1.1); }
+}
+
+@keyframes fade-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.animate-spin-cw-slow {
+  animation: spin-cw 3s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-ccw-mid {
+  animation: spin-ccw 1.4s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-cw-fast {
+  animation: spin-cw 0.9s linear infinite;
+  will-change: transform;
+}
+
+.animate-pulse-core {
+  animation: pulse-core 2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-fade-pulse {
+  animation: fade-pulse 2s ease-in-out infinite;
+}
+
 /* ==========================================================================
    16. ACCESSIBILITY & REDUCED MOTION SUPPORT
    ========================================================================== */
