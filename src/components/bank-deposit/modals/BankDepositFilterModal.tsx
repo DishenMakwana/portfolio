@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { SlidersHorizontal, Check, X } from "lucide-react";
 import type { BankDepositFilterModalProps } from "@/types/bankDeposit";
@@ -17,15 +17,30 @@ export default function BankDepositFilterModal({
   isOpen,
   onClose,
   filter,
-  onFilterChange,
-  onClearAll,
   allPersonsList,
   allBanksList,
   selectedMonth,
-  onMonthChange,
   monthsMeta,
-  totalFilteredCount,
+  onApply,
 }: BankDepositFilterModalProps) {
+  const [draftPersonId, setDraftPersonId] = useState<number>(
+    filter.personId || 0
+  );
+  const [draftBankId, setDraftBankId] = useState<number>(filter.bankId || 0);
+  const [draftStatus, setDraftStatus] = useState<string>(
+    filter.status || "ALL"
+  );
+  const [draftMonth, setDraftMonth] = useState<number | null>(selectedMonth);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftPersonId(filter.personId || 0);
+      setDraftBankId(filter.bankId || 0);
+      setDraftStatus(filter.status || "ALL");
+      setDraftMonth(selectedMonth);
+    }
+  }, [isOpen, filter.personId, filter.bankId, filter.status, selectedMonth]);
+
   const sortedBanks = useMemo(() => {
     return [...allBanksList].sort((a, b) =>
       a.bankName.localeCompare(b.bankName, undefined, { sensitivity: "base" })
@@ -40,9 +55,21 @@ export default function BankDepositFilterModal({
 
   if (!isOpen || typeof document === "undefined") return null;
 
-  const currentPersonId = filter.personId || 0;
-  const currentBankId = filter.bankId || 0;
-  const currentStatus = filter.status || "ALL";
+  const handleClearAll = () => {
+    setDraftPersonId(0);
+    setDraftBankId(0);
+    setDraftStatus("ALL");
+    setDraftMonth(null);
+  };
+
+  const handleApply = () => {
+    onApply({
+      personId: draftPersonId,
+      bankId: draftBankId,
+      status: draftStatus,
+      selectedMonth: draftMonth,
+    });
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -82,25 +109,25 @@ export default function BankDepositFilterModal({
               {/* All Months / Full Year default option */}
               <button
                 type="button"
-                onClick={() => onMonthChange(null)}
+                onClick={() => setDraftMonth(null)}
                 className={`col-span-2 sm:col-span-3 px-3 py-2 rounded-lg border text-xs font-medium transition flex items-center justify-between cursor-pointer ${
-                  selectedMonth === null || selectedMonth === 0
+                  draftMonth === null || draftMonth === 0
                     ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm font-bold"
                     : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                 }`}
               >
                 <span>All Months (Full Financial Year)</span>
-                {(selectedMonth === null || selectedMonth === 0) && (
+                {(draftMonth === null || draftMonth === 0) && (
                   <Check size={12} className="text-teal-400" />
                 )}
               </button>
               {monthsMeta.map((m) => {
-                const isSelected = m.month === selectedMonth;
+                const isSelected = m.month === draftMonth;
                 return (
                   <button
                     type="button"
                     key={m.month}
-                    onClick={() => onMonthChange(m.month)}
+                    onClick={() => setDraftMonth(m.month)}
                     className={`px-3 py-2 rounded-lg border text-xs font-medium transition flex items-center justify-between cursor-pointer ${
                       isSelected
                         ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm font-bold"
@@ -125,28 +152,28 @@ export default function BankDepositFilterModal({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => onFilterChange({ bankId: 0 })}
+                onClick={() => setDraftBankId(0)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                  currentBankId === 0
+                  draftBankId === 0
                     ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm"
                     : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                 }`}
               >
-                {currentBankId === 0 && <Check size={12} />}
+                {draftBankId === 0 && <Check size={12} />}
                 <span>All Banks</span>
               </button>
               {sortedBanks.map((bank) => (
                 <button
                   type="button"
                   key={bank.id}
-                  onClick={() => onFilterChange({ bankId: bank.id })}
+                  onClick={() => setDraftBankId(bank.id)}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                    currentBankId === bank.id
+                    draftBankId === bank.id
                       ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm"
                       : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                   }`}
                 >
-                  {currentBankId === bank.id && <Check size={12} />}
+                  {draftBankId === bank.id && <Check size={12} />}
                   <span>{bank.bankName}</span>
                 </button>
               ))}
@@ -161,28 +188,28 @@ export default function BankDepositFilterModal({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => onFilterChange({ personId: 0 })}
+                onClick={() => setDraftPersonId(0)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                  currentPersonId === 0
+                  draftPersonId === 0
                     ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm"
                     : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                 }`}
               >
-                {currentPersonId === 0 && <Check size={12} />}
+                {draftPersonId === 0 && <Check size={12} />}
                 <span>All Persons</span>
               </button>
               {sortedPersons.map((person) => (
                 <button
                   type="button"
                   key={person.id}
-                  onClick={() => onFilterChange({ personId: person.id })}
+                  onClick={() => setDraftPersonId(person.id)}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                    currentPersonId === person.id
+                    draftPersonId === person.id
                       ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm"
                       : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                   }`}
                 >
-                  {currentPersonId === person.id && <Check size={12} />}
+                  {draftPersonId === person.id && <Check size={12} />}
                   <span>{person.name}</span>
                 </button>
               ))}
@@ -199,14 +226,14 @@ export default function BankDepositFilterModal({
                 <button
                   type="button"
                   key={status.id}
-                  onClick={() => onFilterChange({ status: status.id })}
+                  onClick={() => setDraftStatus(status.id)}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                    currentStatus === status.id
+                    draftStatus === status.id
                       ? "bg-teal-500/15 border-teal-500/40 text-teal-300 shadow-sm"
                       : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
                   }`}
                 >
-                  {currentStatus === status.id && <Check size={12} />}
+                  {draftStatus === status.id && <Check size={12} />}
                   <span>{status.label}</span>
                 </button>
               ))}
@@ -218,18 +245,17 @@ export default function BankDepositFilterModal({
         <div className="px-5 py-3.5 border-t border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
           <button
             type="button"
-            onClick={onClearAll}
+            onClick={handleClearAll}
             className="text-xs text-slate-400 hover:text-rose-400 transition font-medium cursor-pointer"
           >
             Clear all filters
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleApply}
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-500 hover:bg-teal-400 text-slate-950 transition shadow-sm cursor-pointer"
           >
-            Show {totalFilteredCount}{" "}
-            {totalFilteredCount === 1 ? "Person" : "Persons"}
+            Show results
           </button>
         </div>
       </div>
