@@ -19,6 +19,7 @@ import BullionPriceCards from "@/components/bullion/BullionPriceCards";
 import BullionCalculator from "@/components/bullion/BullionCalculator";
 import BullionBudgetEstimator from "@/components/bullion/BullionBudgetEstimator";
 import BullionRange52WeekCard from "@/components/bullion/BullionRange52WeekCard";
+import SectionAnchor from "@/components/shared/SectionAnchor";
 import type {
   BullionClientProps,
   BullionRates,
@@ -393,79 +394,98 @@ export default function BullionClient({
       />
 
       {/* All-Time High & Correction Tracker */}
-      <BullionAthCorrectionCards
-        athData={athData}
-        onSelectMetal={handleSelectMetalFromAth}
-      />
+      <SectionAnchor
+        id="ath-correction"
+        label="All-Time High & Correction Tracker"
+      >
+        <BullionAthCorrectionCards
+          athData={athData}
+          onSelectMetal={handleSelectMetalFromAth}
+        />
+      </SectionAnchor>
 
       {/* Price Cards Grid */}
-      <BullionPriceCards
-        selectedTab={selectedTab}
-        rates={rates}
-        selectedCity={selectedCity}
-      />
+      <SectionAnchor id="price-cards" label="Live Metal Rates">
+        <BullionPriceCards
+          selectedTab={selectedTab}
+          rates={rates}
+          selectedCity={selectedCity}
+        />
+      </SectionAnchor>
 
       {/* Main Calculation & History Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <BullionCalculator
-          selectedTab={selectedTab}
-          purity={purity}
-          weight={weight}
-          makingCharges={makingCharges}
-          gstType={gstType}
-          baseValue={baseValue}
-          makingChargesVal={makingChargesVal}
-          gstValue={gstValue}
-          totalAmount={totalAmount}
-          onPurityChange={setPurity}
-          onWeightChange={setWeight}
-          onMakingChargesChange={setMakingCharges}
-          onGstTypeChange={setGstType}
-        />
+        <SectionAnchor
+          id="calculator"
+          label="Jewellery & Bullion Price Calculator"
+          className="lg:col-span-2"
+        >
+          <BullionCalculator
+            selectedTab={selectedTab}
+            purity={purity}
+            weight={weight}
+            makingCharges={makingCharges}
+            gstType={gstType}
+            baseValue={baseValue}
+            makingChargesVal={makingChargesVal}
+            gstValue={gstValue}
+            totalAmount={totalAmount}
+            onPurityChange={setPurity}
+            onWeightChange={setWeight}
+            onMakingChargesChange={setMakingCharges}
+            onGstTypeChange={setGstType}
+          />
+        </SectionAnchor>
 
-        <BullionBudgetEstimator
-          selectedTab={selectedTab}
-          purity={purity}
-          budget={budget}
-          calculatedWeight={calculatedWeight}
-          onBudgetChange={setBudget}
-          onCalculate={handleCalculateBudget}
-        />
+        <SectionAnchor id="budget-estimator" label="Budget Weight Estimator">
+          <BullionBudgetEstimator
+            selectedTab={selectedTab}
+            purity={purity}
+            budget={budget}
+            calculatedWeight={calculatedWeight}
+            onBudgetChange={setBudget}
+            onCalculate={handleCalculateBudget}
+          />
+        </SectionAnchor>
       </div>
 
       {/* Historical Trend Chart */}
-      <BullionTrendChart
-        selectedTab={selectedTab}
-        timeframe={timeframe}
-        showHighLow={showHighLow}
-        chartData={chartData}
-        selectedPriceTrend={selectedPriceTrend}
-        periodHighLow={periodHighLow}
-        customStartDate={customStartDate}
-        customEndDate={customEndDate}
-        onTimeframeChange={(tf) => {
-          setTimeframe(tf);
-          updateUrl({ tf });
-        }}
-        onToggleHighLow={() => setShowHighLow(!showHighLow)}
-        onApplyCustomDateRange={(start, end) => {
-          setCustomStartDate(start);
-          setCustomEndDate(end);
-          setTimeframe(TIMEFRAMES.TF_CUSTOM);
-        }}
-        onResetCustomDateRange={() => {
-          setCustomStartDate("");
-          setCustomEndDate("");
-          setTimeframe(TIMEFRAMES.TF_1Y);
-        }}
-      />
+      <SectionAnchor id="trend-chart" label="Historical Price Trend Chart">
+        <BullionTrendChart
+          selectedTab={selectedTab}
+          timeframe={timeframe}
+          showHighLow={showHighLow}
+          chartData={chartData}
+          selectedPriceTrend={selectedPriceTrend}
+          periodHighLow={periodHighLow}
+          customStartDate={customStartDate}
+          customEndDate={customEndDate}
+          onTimeframeChange={(tf) => {
+            setTimeframe(tf);
+            updateUrl({ tf });
+          }}
+          onToggleHighLow={() => setShowHighLow(!showHighLow)}
+          onApplyCustomDateRange={(start, end) => {
+            setCustomStartDate(start);
+            setCustomEndDate(end);
+            setTimeframe(TIMEFRAMES.TF_CUSTOM);
+          }}
+          onResetCustomDateRange={() => {
+            setCustomStartDate("");
+            setCustomEndDate("");
+            setTimeframe(TIMEFRAMES.TF_1Y);
+          }}
+        />
+      </SectionAnchor>
 
       {/* 52-Week Price Range Corridor Analysis */}
-      <BullionRange52WeekCard
-        rangeData={range52WeekData}
-        activeMetal={selectedTab}
-        selectedCity={selectedCity}
-      />
+      <SectionAnchor id="range-52-week" label="52-Week Price Range Corridor">
+        <BullionRange52WeekCard
+          rangeData={range52WeekData}
+          activeMetal={selectedTab}
+          selectedCity={selectedCity}
+        />
+      </SectionAnchor>
     </div>
   );
 }

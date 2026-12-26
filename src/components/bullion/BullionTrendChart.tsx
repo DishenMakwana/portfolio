@@ -9,11 +9,11 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
   Label,
   ReferenceLine,
   ReferenceDot,
 } from "recharts";
+import SafeResponsiveContainer from "@/components/shared/SafeResponsiveContainer";
 import { formatInr } from "@/utils/formatters";
 import { TIMEFRAMES } from "@/types/bullion";
 import type { BullionTrendChartProps } from "@/types/bullion";
@@ -188,7 +188,7 @@ export default function BullionTrendChart({
 
       {/* Chart Viewport */}
       <div className="h-72">
-        <ResponsiveContainer width="100%" height="100%">
+        <SafeResponsiveContainer width="100%" height="100%">
           <AreaChart
             key={`bullion-chart-${selectedTab}-${timeframe}-${selectedPriceTrend.priceKey}`}
             data={chartData}
@@ -323,7 +323,7 @@ export default function BullionTrendChart({
               </>
             )}
           </AreaChart>
-        </ResponsiveContainer>
+        </SafeResponsiveContainer>
       </div>
 
       {/* High / Low Stat Pill Summary Bar */}

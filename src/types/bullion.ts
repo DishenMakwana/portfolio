@@ -1,4 +1,4 @@
-import { Coins } from "lucide-react";
+import type { Range52WeekMetrics } from "@/types/fund-details";
 
 export interface BullionRates {
   asOfDate: string;
@@ -30,10 +30,8 @@ export interface ChartDataPoint {
   Platinum: number;
 }
 
-export type BullionPriceKey = Exclude<
-  keyof ChartDataPoint,
-  "date" | "timestamp"
->;
+export type BullionDateYearFormat = "numeric" | "2-digit";
+type BullionPriceKey = "Gold" | "Silver" | "Platinum";
 
 export interface BullionPriceTrend {
   label: string;
@@ -44,6 +42,30 @@ export interface BullionCache {
   rates: BullionRates | null;
   chartData: ChartDataPoint[] | null;
   lastFetched: number;
+}
+
+interface YahooChartMeta {
+  regularMarketPrice?: number;
+  chartPreviousClose?: number;
+  previousClose?: number;
+}
+
+export interface YahooChartResponse {
+  chart?: {
+    result?: Array<{
+      meta?: YahooChartMeta;
+    }>;
+  };
+}
+
+export interface BinanceTickerResponse {
+  symbol: string;
+  price: string;
+}
+
+export interface FxRatesResponse {
+  result?: string;
+  rates?: Record<string, number>;
 }
 
 export interface BullionClientProps {
@@ -60,7 +82,15 @@ export interface CustomChartTooltipProps {
   label?: string;
 }
 
-export interface BullionAthMetric {
+export interface PriceCardItemProps {
+  title: string;
+  value: number;
+  change: number;
+  decimals: number;
+  valueDecimals?: number;
+}
+
+interface BullionAthMetric {
   title: string;
   purity: string;
   unit: string;
@@ -84,20 +114,6 @@ export interface BullionAthData {
 export interface BullionAthCorrectionCardsProps {
   athData: BullionAthData;
   onSelectMetal?: (metal: BullionMetal, purity: string) => void;
-}
-
-export interface BullionCardConfig {
-  metric: BullionAthMetric;
-  metal: BullionMetal;
-  purity: string;
-  icon: typeof Coins;
-  iconBg: string;
-  iconColor: string;
-  borderColor: string;
-  hoverBorder: string;
-  gradFrom: string;
-  valueColor: string;
-  athColor: string;
 }
 
 export const BULLION_METALS = {
@@ -129,25 +145,17 @@ export const GOLD_PURITIES = {
   K18: "18K",
 } as const;
 
-export type GoldPurity = (typeof GOLD_PURITIES)[keyof typeof GOLD_PURITIES];
-
 export const SILVER_PURITIES = {
   P999: "999",
   P925: "925",
   P800: "800",
 } as const;
 
-export type SilverPurity =
-  (typeof SILVER_PURITIES)[keyof typeof SILVER_PURITIES];
-
 export const PLATINUM_PURITIES = {
   PT950: "PT950",
   PT900: "PT900",
   PT850: "PT850",
 } as const;
-
-export type PlatinumPurity =
-  (typeof PLATINUM_PURITIES)[keyof typeof PLATINUM_PURITIES];
 
 export const GST_TYPES = {
   INCL: "Incl",
@@ -174,4 +182,103 @@ export interface BullionHistoryDbRecord {
   goldPrice: number;
   silverPrice: number;
   platinumPrice: number;
+}
+
+export interface BullionCardConfig {
+  metric: BullionAthMetric;
+  metal: BullionMetal;
+  purity: string;
+  icon: React.ElementType;
+}
+
+export interface BullionChartLabelBadgeProps {
+  viewBox?: { x?: number; y?: number };
+  value?: string;
+}
+
+export interface BullionCity {
+  id: string;
+  name: string;
+  offset: number;
+}
+
+export interface BullionHeaderToolbarProps {
+  asOfDate: string;
+  selectedCity: BullionCity;
+  isRefreshing: boolean;
+  onRefresh: () => Promise<void>;
+  onSelectCity: (city: BullionCity) => void;
+}
+
+export interface BullionMetalTabsProps {
+  selectedTab: BullionMetal;
+  onSelectTab: (tab: BullionMetal) => void;
+}
+
+export interface BullionPriceCardsProps {
+  selectedTab: BullionMetal;
+  rates: BullionRates;
+  selectedCity: BullionCity;
+}
+
+export interface BullionCalculatorProps {
+  selectedTab: BullionMetal;
+  purity: string;
+  weight: number;
+  makingCharges: number;
+  gstType: GstType;
+  baseValue: number;
+  makingChargesVal: number;
+  gstValue: number;
+  totalAmount: number;
+  onPurityChange: (purity: string) => void;
+  onWeightChange: (weight: number) => void;
+  onMakingChargesChange: (charges: number) => void;
+  onGstTypeChange: (gst: GstType) => void;
+}
+
+export interface BullionBudgetEstimatorProps {
+  selectedTab: BullionMetal;
+  purity: string;
+  budget: number;
+  calculatedWeight: number | null;
+  onBudgetChange: (budget: number) => void;
+  onCalculate: () => void;
+}
+
+interface BullionPeriodHighLow {
+  highPt: { date: string; Price: number };
+  lowPt: { date: string; Price: number };
+  highReturnPct: number;
+  lowReturnPct: number;
+  rangePct: number;
+  priceDiff: number;
+  daysApart: number;
+}
+
+export interface BullionTrendChartProps {
+  selectedTab: BullionMetal;
+  timeframe: Timeframe;
+  showHighLow: boolean;
+  chartData: Array<{ date: string; Price: number }>;
+  selectedPriceTrend: BullionPriceTrend;
+  periodHighLow: BullionPeriodHighLow | null;
+  customStartDate: string;
+  customEndDate: string;
+  onTimeframeChange: (tf: Timeframe) => void;
+  onToggleHighLow: () => void;
+  onApplyCustomDateRange: (start: string, end: string) => void;
+  onResetCustomDateRange: () => void;
+}
+
+export interface Bullion52WeekRangeData {
+  gold: Range52WeekMetrics | null;
+  silver: Range52WeekMetrics | null;
+  platinum: Range52WeekMetrics | null;
+}
+
+export interface BullionRange52WeekCardProps {
+  rangeData: Bullion52WeekRangeData;
+  activeMetal: BullionMetal;
+  selectedCity: BullionCity;
 }

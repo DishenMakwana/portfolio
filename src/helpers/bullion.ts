@@ -1,9 +1,17 @@
-import type {
-  BullionHistoryDbRecord,
-  BullionRates,
-  ChartDataPoint,
-  BullionAthData,
+import {
+  BULLION_METALS,
+  GOLD_PURITIES,
+  SILVER_PURITIES,
+  PLATINUM_PURITIES,
+  type BullionHistoryDbRecord,
+  type BullionRates,
+  type ChartDataPoint,
+  type BullionAthData,
+  type BullionMetal,
+  type Bullion52WeekRangeData,
+  type BullionDateYearFormat,
 } from "@/types/bullion";
+import { calculate52WeekRange } from "@/helpers/range52Week";
 
 export const CITIES = [
   { id: "rajkot", name: "Rajkot", offset: 0.0 },
@@ -18,15 +26,20 @@ export const CITIES = [
 
 /**
  * Adjust base price by a city-specific offset percentage multiplier.
+ * Preserves decimal precision for silver and per-gram rates under 1000.
  */
 export function getAdjustedBullionPrice(
   basePrice: number,
   offset: number
 ): number {
-  return Math.round(basePrice * (1 + offset));
+  const adjusted = basePrice * (1 + offset);
+  if (basePrice < 1000) {
+    return parseFloat(adjusted.toFixed(4));
+  }
+  return Math.round(adjusted);
 }
 
-function formatBullionDate(timestamp: number, year: "numeric" | "2-digit") {
+function formatBullionDate(timestamp: number, year: BullionDateYearFormat) {
   return new Date(timestamp).toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -41,7 +54,7 @@ export function createBullionChartData(
     date: formatBullionDate(record.timestamp, "2-digit"),
     timestamp: record.timestamp,
     Gold: Math.round(record.goldPrice),
-    Silver: Math.round(record.silverPrice),
+    Silver: parseFloat(record.silverPrice.toFixed(4)),
     Platinum: Math.round(record.platinumPrice),
   }));
 }
@@ -52,7 +65,7 @@ export function createBullionRatesFromHistory(
   const latest = records[records.length - 1];
   const previous = records[records.length - 2] ?? latest;
   const gold24K = Math.round(latest.goldPrice);
-  const silver999 = Math.round(latest.silverPrice);
+  const silver999 = parseFloat(latest.silverPrice.toFixed(4));
   const platinumPT950 = Math.round(latest.platinumPrice);
 
   return {
@@ -65,9 +78,9 @@ export function createBullionRatesFromHistory(
     },
     silver: {
       "999": silver999,
-      "925": Math.round(silver999 * 0.925),
-      "800": Math.round(silver999 * 0.8),
-      change: Number((latest.silverPrice - previous.silverPrice).toFixed(2)),
+      "925": parseFloat((silver999 * 0.925).toFixed(4)),
+      "800": parseFloat((silver999 * 0.8).toFixed(4)),
+      change: Number((latest.silverPrice - previous.silverPrice).toFixed(4)),
     },
     platinum: {
       PT950: platinumPT950,
@@ -106,16 +119,20 @@ export function calculateBullionAthData(
     ts: currentTs,
   };
 
+  const cutoff52WTs = currentTs - 364 * 24 * 60 * 60 * 1000;
+
   for (const pt of chartData) {
     const ptTs = pt.timestamp || currentTs;
-    if (pt.Gold > maxGold.val) {
-      maxGold = { val: pt.Gold, date: pt.date, ts: ptTs };
-    }
-    if (pt.Silver > maxSilver.val) {
-      maxSilver = { val: pt.Silver, date: pt.date, ts: ptTs };
-    }
-    if (pt.Platinum > maxPlatinum.val) {
-      maxPlatinum = { val: pt.Platinum, date: pt.date, ts: ptTs };
+    if (ptTs >= cutoff52WTs && ptTs <= currentTs + 86400000) {
+      if (pt.Gold > maxGold.val) {
+        maxGold = { val: pt.Gold, date: pt.date, ts: ptTs };
+      }
+      if (pt.Silver > maxSilver.val) {
+        maxSilver = { val: pt.Silver, date: pt.date, ts: ptTs };
+      }
+      if (pt.Platinum > maxPlatinum.val) {
+        maxPlatinum = { val: pt.Platinum, date: pt.date, ts: ptTs };
+      }
     }
   }
 
@@ -203,5 +220,79 @@ export function calculateBullionAthData(
       diffPercent: diffPctPT950,
       subtitle: "95% Pure Platinum",
     },
+  };
+}
+
+/**
+ * Returns available purity grade options for the selected metal.
+ */
+export function getPurityOptions(selectedTab: BullionMetal): string[] {
+  if (selectedTab === BULLION_METALS.GOLD) {
+    return [GOLD_PURITIES.K24, GOLD_PURITIES.K22, GOLD_PURITIES.K18];
+  }
+  if (selectedTab === BULLION_METALS.SILVER) {
+    return [SILVER_PURITIES.P999, SILVER_PURITIES.P925, SILVER_PURITIES.P800];
+  }
+  return [
+    PLATINUM_PURITIES.PT950,
+    PLATINUM_PURITIES.PT900,
+    PLATINUM_PURITIES.PT850,
+  ];
+}
+
+/**
+ * Returns decimal precision for price change display.
+ */
+export function decimalsForChange(selectedTab: BullionMetal): number {
+  return selectedTab === BULLION_METALS.GOLD ? 0 : 1;
+}
+
+/**
+ * Calculates 52-week High/Low range and corridor metrics for Gold, Silver, and Platinum.
+ */
+export function calculateBullion52WeekData(
+  chartData: ChartDataPoint[],
+  rates: BullionRates,
+  cityOffset = 0
+): Bullion52WeekRangeData {
+  if (!chartData || chartData.length === 0) {
+    return { gold: null, silver: null, platinum: null };
+  }
+
+  const currentGold = getAdjustedBullionPrice(rates.gold["24K"], cityOffset);
+  const currentSilver = getAdjustedBullionPrice(
+    rates.silver["999"],
+    cityOffset
+  );
+  const currentPlatinum = getAdjustedBullionPrice(
+    rates.platinum.PT950,
+    cityOffset
+  );
+
+  const goldHistory = chartData.map((pt) => ({
+    date: pt.timestamp
+      ? new Date(pt.timestamp).toISOString().split("T")[0]
+      : pt.date,
+    nav: getAdjustedBullionPrice(pt.Gold, cityOffset),
+  }));
+
+  const silverHistory = chartData.map((pt) => ({
+    date: pt.timestamp
+      ? new Date(pt.timestamp).toISOString().split("T")[0]
+      : pt.date,
+    nav: getAdjustedBullionPrice(pt.Silver, cityOffset),
+  }));
+
+  const platinumHistory = chartData.map((pt) => ({
+    date: pt.timestamp
+      ? new Date(pt.timestamp).toISOString().split("T")[0]
+      : pt.date,
+    nav: getAdjustedBullionPrice(pt.Platinum, cityOffset),
+  }));
+
+  return {
+    gold: calculate52WeekRange(goldHistory, currentGold),
+    silver: calculate52WeekRange(silverHistory, currentSilver),
+    platinum: calculate52WeekRange(platinumHistory, currentPlatinum),
   };
 }
