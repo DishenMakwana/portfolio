@@ -29,7 +29,9 @@ export type HeaderIconName =
   | "landmark"
   | "wallet"
   | "candlestick-chart"
-  | "cpu";
+  | "cpu"
+  | "sliders-horizontal"
+  | "link-2";
 
 export interface HeaderClientProps {
   /**
@@ -61,6 +63,11 @@ export interface HeaderClientProps {
    * Custom controls or action buttons rendered on the right side
    */
   rightContent?: React.ReactNode;
+
+  /**
+   * Hide the global page search button (defaults to false)
+   */
+  hideSearch?: boolean;
 
   /**
    * Hide the notification bell button (defaults to false)
@@ -103,9 +110,12 @@ export interface MappingLinkProps {
   reportId?: number | null;
 }
 
+export type LoadingVariant = "page" | "section";
+
 export interface LoadingProps {
   title?: string;
   subtitle?: string;
+  variant?: LoadingVariant;
   className?: string;
 }
 
