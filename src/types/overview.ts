@@ -255,6 +255,7 @@ export interface PortfolioSummaryMvRow extends Record<string, unknown> {
   weightedHoldingDays: number;
   derivedCagr: number;
   portfolioXirr: number;
+  benchmarkCagr: number;
   benchmarkXirr: number;
   alpha: number;
 }
@@ -302,6 +303,7 @@ export interface FyPerformanceMvRow extends Record<string, unknown> {
   fyXirr: number;
   fyCagr: number;
   benchmarkCagr: number;
+  benchmarkXirr: number;
 }
 
 export interface AuditReconciliationMvRow extends Record<string, unknown> {
@@ -372,28 +374,6 @@ export interface NiftyTrajectoryMvRow extends Record<string, unknown> {
   portfolioReturnPct: number;
   niftyReturnPct: number;
   alphaSpreadPct: number;
-}
-
-export interface SwitchAdvisorMvRow extends Record<string, unknown> {
-  source: MvNavSource;
-  reportId: number;
-  schemeId: number;
-  schemeCode: string;
-  schemeName: string;
-  category: string;
-  investedValue: number;
-  currentValue: number;
-  holdingDays: number;
-  tenureBucket: "chronic" | "medium" | "recent";
-  portfolioXirr: number;
-  benchmarkXirr: number | null;
-  alpha: number;
-  return1y: number | null;
-  cagr3y: number | null;
-  cagr5y: number | null;
-  topPeerCode: string | null;
-  topPeerName: string | null;
-  topPeerCagr: number | null;
 }
 
 export interface OverviewAthCorrectionCardsProps {
@@ -472,7 +452,6 @@ export interface OverviewAllocationPanelsProps {
   taxEstimate: {
     ltcgEstimate: number;
     stcgEstimate: number;
-    totalTaxEstimate: number;
     taxableLtcg?: number;
   };
   metricDeltas: OverviewTabProps["metricDeltas"];
@@ -581,7 +560,6 @@ export interface OverviewCapitalGainsCardProps {
   taxEstimate: {
     ltcgEstimate: number;
     stcgEstimate: number;
-    totalTaxEstimate: number;
     taxableLtcg?: number;
   };
 }
@@ -643,4 +621,28 @@ export interface OverviewCategoryAggregateItem {
   invested: number;
   value: number;
   gain: number;
+}
+
+export interface LookThroughHoldingMvRow extends Record<string, unknown> {
+  source: string;
+  schemeCode: string;
+  schemeName: string;
+  category: string;
+  schemeValue: number;
+  stockKey: string;
+  stockName: string;
+  sector: string;
+  isin: string | null;
+  weightPct: number;
+  exposureValue: number;
+  asOfDate: string | null;
+}
+
+export interface SchemeDailyReturnMvRow extends Record<string, unknown> {
+  schemeCode: string;
+  navDate: string;
+  nav: number;
+  dailyReturn: number;
+  runningPeakNav: number;
+  drawdownPct: number;
 }
