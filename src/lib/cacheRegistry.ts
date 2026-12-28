@@ -23,6 +23,15 @@ class BoundedMap<K, V> extends Map<K, V> {
     this.maxSize = maxSize;
   }
 
+  override get(key: K): V | undefined {
+    const value = super.get(key);
+    if (super.has(key)) {
+      super.delete(key);
+      super.set(key, value as V);
+    }
+    return value;
+  }
+
   override set(key: K, value: V): this {
     if (this.size >= this.maxSize && !this.has(key)) {
       const oldestKey = this.keys().next().value;
@@ -56,4 +65,22 @@ export function clearAllGlobalCaches(): void {
   for (const cache of registry.values()) {
     cache.clear();
   }
+}
+
+/** Share overlapping reads without retaining their results after completion. */
+export function sharePendingRead<K, V>(
+  cache: Map<K, Promise<V>>,
+  key: K,
+  read: () => Promise<V>
+): Promise<V> {
+  const pending = cache.get(key);
+  if (pending) return pending;
+
+  const promise = Promise.resolve().then(read);
+  cache.set(key, promise);
+  const cleanup = () => {
+    if (cache.get(key) === promise) cache.delete(key);
+  };
+  void promise.then(cleanup, cleanup);
+  return promise;
 }
