@@ -10,7 +10,8 @@ export interface HoldingParsed {
   gain: number;
   holdingDays: number;
   absoluteReturn: number;
-  cagr: number;
+  cagr: number | null;
+  xirr?: number | null;
   comments: string | null;
   category: string;
   memberName: string;
@@ -22,6 +23,28 @@ export interface HoldingParsed {
 export interface ParseResult {
   asOfDate: string;
   holdings: HoldingParsed[];
-  familyCagr?: number;
-  memberCagrs?: { memberName: string; cagr: number }[];
+  familyCagr?: number | null;
+  familyXirr?: number | null;
+  memberCagrs?: {
+    memberName: string;
+    cagr: number | null;
+    xirr?: number | null;
+  }[];
+  schemaWarnings?: string[];
+  unrecognizedColumns?: string[];
 }
+
+export type PortfolioColumnKey =
+  | "schemeName"
+  | "folioNo"
+  | "balanceUnits"
+  | "purchaseNav"
+  | "purchaseValue"
+  | "currentNav"
+  | "currentValue"
+  | "dividend"
+  | "gain"
+  | "holdingDays"
+  | "absoluteReturn"
+  | "xirr"
+  | "comments";

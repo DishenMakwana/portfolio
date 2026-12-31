@@ -1,5 +1,87 @@
-import * as XLSX from "xlsx";
+import type { MsflColumnKey } from "@/types/msfl-parser";
+import { resolveTableHeaders } from "@/helpers/spreadsheetHeaders";
+import { loadXlsxWorkbook, worksheetToRows } from "@/helpers/spreadsheetReader";
 import type { MsflHoldingParsed, MsflParseResult } from "@/types/msfl-parser";
+import type { ColumnSpec } from "@/types/spreadsheetHeaders";
+
+const MSFL_COLUMN_SPECS: ColumnSpec<MsflColumnKey>[] = [
+  {
+    key: "symbol",
+    label: "Symbol",
+    aliases: ["symbol", "scrip", "stock"],
+    required: true,
+  },
+  {
+    key: "quantity",
+    label: "Qty",
+    aliases: ["qty", "quantity"],
+    required: true,
+  },
+  {
+    key: "averagePrice",
+    label: "Avg. Price",
+    aliases: ["avg. price", "avg price", "average price", "average"],
+    required: false,
+    matchMode: "contains",
+  },
+  {
+    key: "currentPrice",
+    label: "LTP",
+    aliases: ["ltp", "current price", "close price"],
+    required: false,
+    matchMode: "contains",
+  },
+  {
+    key: "investedValue",
+    label: "Invested Amt",
+    aliases: ["invested amt", "invested value", "cost basis"],
+    required: false,
+    matchMode: "contains",
+  },
+  {
+    key: "currentValue",
+    label: "Current Value",
+    aliases: ["current value", "valuation"],
+    required: false,
+    matchMode: "contains",
+  },
+  {
+    key: "unrealizedPnl",
+    label: "Overall P&L",
+    aliases: ["overall pl", "overall pnl", "overall p&l", "p&l", "pnl"],
+    required: false,
+  },
+  {
+    key: "unrealizedPnlPct",
+    label: "Overall P&L %",
+    aliases: [
+      "overall pl%",
+      "overall pnl%",
+      "overall p&l%",
+      "overall p&l %",
+      "return %",
+    ],
+    required: false,
+  },
+];
+
+function parseNumber(val: unknown): number {
+  if (val === null || val === undefined) return 0;
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (typeof val === "string") {
+    const cleaned = val.replace(/,/g, "").trim();
+    if (!cleaned) return 0;
+    const num = Number(cleaned);
+    return isNaN(num) ? 0 : num;
+  }
+  return 0;
+}
+
+function hasCellValue(row: unknown[], colIdx: number): boolean {
+  if (colIdx === -1 || colIdx >= row.length) return false;
+  const val = row[colIdx];
+  return val !== undefined && val !== null && String(val).trim() !== "";
+}
 
 function extractAsOfDate(rows: unknown[][]): string | null {
   for (let i = 0; i < Math.min(20, rows.length); i++) {
@@ -7,16 +89,13 @@ function extractAsOfDate(rows: unknown[][]): string | null {
     if (!row) continue;
     for (const val of row) {
       if (typeof val === "string") {
-        // Match YYYY-MM-DD
         const yyyymmdd = val.match(/as on (\d{4}-\d{2}-\d{2})/i);
         if (yyyymmdd) return yyyymmdd[1];
-        // Match DD-MM-YYYY or DD/MM/YYYY
         const ddmmyyyy = val.match(/as on (\d{2})[-/](\d{2})[-/](\d{4})/i);
         if (ddmmyyyy) {
           const [, dd, mm, yyyy] = ddmmyyyy;
           return `${yyyy}-${mm}-${dd}`;
         }
-        // Match generic date with keyword context
         const genericDate = val.match(/(\d{2})[-/](\d{2})[-/](\d{4})/);
         if (
           genericDate &&
@@ -33,12 +112,12 @@ function extractAsOfDate(rows: unknown[][]): string | null {
   return null;
 }
 
-export function parseMsflHoldings(
+export async function parseMsflHoldings(
   fileBuffer: Buffer,
   filename: string
-): MsflParseResult {
-  const workbook = XLSX.read(fileBuffer, { type: "buffer" });
-  const sheetNames = workbook.SheetNames;
+): Promise<MsflParseResult> {
+  const workbook = await loadXlsxWorkbook(fileBuffer);
+  const sheetNames = workbook.sheetNames;
 
   if (!sheetNames.includes("Holding_Report")) {
     if (sheetNames.includes("1. Mutual Fund")) {
@@ -64,18 +143,17 @@ export function parseMsflHoldings(
   const holdings: MsflHoldingParsed[] = [];
   let asOfDate = "";
   const firstSheetName = "Holding_Report";
-  const worksheet = workbook.Sheets[firstSheetName];
+  const worksheet = workbook.sheets.get(firstSheetName);
+  let schemaWarnings: string[] = [];
+  let unrecognizedColumns: string[] = [];
 
   if (worksheet) {
-    const rows: unknown[][] = XLSX.utils.sheet_to_json(worksheet, {
-      header: 1,
-    });
+    const rows = worksheetToRows(worksheet);
 
     const dateFromSheet = extractAsOfDate(rows);
     if (dateFromSheet) {
       asOfDate = dateFromSheet;
     } else {
-      // Attempt to extract asOfDate from filename if it has date info (like YYYY-MM-DD)
       const dateMatch = filename.match(/(\d{4}-\d{2}-\d{2})/);
       if (dateMatch) {
         asOfDate = dateMatch[1];
@@ -88,137 +166,65 @@ export function parseMsflHoldings(
       }
     }
 
-    // Locate header row and map columns
-    let headerIdx = -1;
-    let colsMap = {
-      symbol: -1,
-      quantity: -1,
-      averagePrice: -1,
-      currentPrice: -1,
-      investedValue: -1,
-      currentValue: -1,
-      unrealizedPnl: -1,
-      unrealizedPnlPct: -1,
-    };
+    const headerRes = resolveTableHeaders(rows, MSFL_COLUMN_SPECS, {
+      sheetName: firstSheetName,
+      maxScanRows: 25,
+      requiredAnchorCount: 2,
+    });
+    const colsMap = headerRes.columnMap;
+    schemaWarnings = headerRes.warnings;
+    unrecognizedColumns = headerRes.unrecognizedHeaders;
 
-    for (let i = 0; i < rows.length; i++) {
+    for (let i = headerRes.headerRowIndex + 1; i < rows.length; i++) {
       const row = rows[i];
-      if (!row) continue;
+      if (!row || row.length === 0) continue;
 
-      const symbolIdx = row.findIndex(
-        (val) =>
-          String(val || "")
-            .trim()
-            .toUpperCase() === "SYMBOL"
-      );
-      const qtyIdx = row.findIndex(
-        (val) =>
-          String(val || "")
-            .trim()
-            .toUpperCase() === "QTY"
-      );
+      const symbol = String(row[colsMap.symbol] || "").trim();
+      if (!symbol || symbol.toLowerCase().includes("total")) continue;
 
-      if (symbolIdx !== -1 && qtyIdx !== -1) {
-        headerIdx = i;
-        for (let j = 0; j < row.length; j++) {
-          const val = String(row[j] || "")
-            .trim()
-            .toUpperCase();
-          if (val === "SYMBOL") colsMap.symbol = j;
-          else if (val === "QTY") colsMap.quantity = j;
-          else if (
-            val === "AVG. PRICE" ||
-            val === "AVG PRICE" ||
-            val.includes("AVERAGE")
-          )
-            colsMap.averagePrice = j;
-          else if (
-            val === "LTP" ||
-            val.includes("CURRENT PRICE") ||
-            val === "CLOSE PRICE"
-          )
-            colsMap.currentPrice = j;
-          else if (
-            val === "INVESTED AMT" ||
-            val.includes("INVESTED VALUE") ||
-            val.includes("COST BASIS")
-          )
-            colsMap.investedValue = j;
-          else if (val === "CURRENT VALUE" || val.includes("VALUATION"))
-            colsMap.currentValue = j;
-          else if (
-            val === "OVERALL PL" ||
-            val === "OVERALL PNL" ||
-            val === "P&L"
-          )
-            colsMap.unrealizedPnl = j;
-          else if (
-            val === "OVERALL PL%" ||
-            val === "OVERALL PNL%" ||
-            val === "RETURN %"
-          )
-            colsMap.unrealizedPnlPct = j;
-        }
-        break;
+      const quantity = parseNumber(row[colsMap.quantity]);
+      const averagePrice =
+        colsMap.averagePrice !== -1
+          ? parseNumber(row[colsMap.averagePrice])
+          : 0;
+      const currentPrice =
+        colsMap.currentPrice !== -1
+          ? parseNumber(row[colsMap.currentPrice])
+          : 0;
+
+      const investedValue = hasCellValue(row, colsMap.investedValue)
+        ? parseNumber(row[colsMap.investedValue])
+        : Math.round(quantity * averagePrice * 100) / 100;
+
+      const currentValue = hasCellValue(row, colsMap.currentValue)
+        ? parseNumber(row[colsMap.currentValue])
+        : Math.round(quantity * currentPrice * 100) / 100;
+
+      const unrealizedPnl = hasCellValue(row, colsMap.unrealizedPnl)
+        ? parseNumber(row[colsMap.unrealizedPnl])
+        : Math.round((currentValue - investedValue) * 100) / 100;
+
+      let unrealizedPnlPct = 0;
+      if (hasCellValue(row, colsMap.unrealizedPnlPct)) {
+        unrealizedPnlPct = parseNumber(row[colsMap.unrealizedPnlPct]);
+      } else if (investedValue > 0) {
+        unrealizedPnlPct =
+          Math.round((unrealizedPnl / investedValue) * 10000) / 100;
       }
-    }
 
-    if (headerIdx !== -1 && colsMap.symbol !== -1 && colsMap.quantity !== -1) {
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const row = rows[i];
-        if (!row || row.length === 0) continue;
-
-        const symbol = String(row[colsMap.symbol] || "").trim();
-        if (!symbol || symbol.toLowerCase().includes("total") || symbol === "")
-          continue;
-
-        const quantity = Number(row[colsMap.quantity]) || 0;
-        const averagePrice = Number(row[colsMap.averagePrice]) || 0;
-        const currentPrice = Number(row[colsMap.currentPrice]) || 0;
-
-        // Invested Value / Current Value - fallback to calculated value if not parsed
-        let investedValue =
-          colsMap.investedValue !== -1 ? Number(row[colsMap.investedValue]) : 0;
-        if (!investedValue) {
-          investedValue = Math.round(quantity * averagePrice * 100) / 100;
-        }
-
-        let currentValue =
-          colsMap.currentValue !== -1 ? Number(row[colsMap.currentValue]) : 0;
-        if (!currentValue) {
-          currentValue = Math.round(quantity * currentPrice * 100) / 100;
-        }
-
-        let unrealizedPnl =
-          colsMap.unrealizedPnl !== -1 ? Number(row[colsMap.unrealizedPnl]) : 0;
-        if (!unrealizedPnl) {
-          unrealizedPnl =
-            Math.round((currentValue - investedValue) * 100) / 100;
-        }
-
-        let unrealizedPnlPct =
-          colsMap.unrealizedPnlPct !== -1
-            ? Number(row[colsMap.unrealizedPnlPct])
-            : 0;
-        if (!unrealizedPnlPct && investedValue > 0) {
-          unrealizedPnlPct = (unrealizedPnl / investedValue) * 100;
-        }
-
-        holdings.push({
-          symbol,
-          quantity,
-          averagePrice,
-          currentPrice,
-          investedValue,
-          currentValue,
-          unrealizedPnl,
-          unrealizedPnlPct,
-        });
-      }
+      holdings.push({
+        symbol,
+        quantity,
+        averagePrice,
+        currentPrice,
+        investedValue,
+        currentValue,
+        unrealizedPnl,
+        unrealizedPnlPct,
+      });
     }
   }
 
-  // Fallback asOfDate to today's date if not extracted
   if (!asOfDate) {
     asOfDate = new Date().toISOString().split("T")[0];
   }
@@ -226,5 +232,7 @@ export function parseMsflHoldings(
   return {
     asOfDate,
     holdings,
+    schemaWarnings,
+    unrecognizedColumns,
   };
 }

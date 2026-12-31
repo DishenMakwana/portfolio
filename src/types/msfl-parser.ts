@@ -14,4 +14,16 @@ export interface MsflHoldingParsed {
 export interface MsflParseResult {
   asOfDate: string;
   holdings: MsflHoldingParsed[];
+  schemaWarnings?: string[];
+  unrecognizedColumns?: string[];
 }
+
+export type MsflColumnKey =
+  | "symbol"
+  | "quantity"
+  | "averagePrice"
+  | "currentPrice"
+  | "investedValue"
+  | "currentValue"
+  | "unrealizedPnl"
+  | "unrealizedPnlPct";

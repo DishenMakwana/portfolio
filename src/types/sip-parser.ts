@@ -13,4 +13,8 @@ export interface SipParsed {
   asOfDate: string;
   sourceFile: string;
   sips: SipRow[];
+  schemaWarnings?: string[];
+  unrecognizedColumns?: string[];
 }
+
+export type SipColumnKey = "srNo" | "investorName" | "schemeName" | "folioNo";
