@@ -2,6 +2,57 @@
  * Centralized date utility functions.
  */
 
+export const MS_PER_DAY = 86_400_000;
+
+export const MONTH_SHORT_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+export function computeDaysAndDirection(
+  lowDate: string | null | undefined,
+  highDate: string | null | undefined,
+  lowTimestamp?: number,
+  highTimestamp?: number
+): { days: number | null; direction: "Low → High" | "High → Low" } {
+  const tLow =
+    lowTimestamp !== undefined
+      ? lowTimestamp
+      : lowDate
+        ? parseToLocalMidnight(lowDate.replace(/\bSept\b/i, "Sep"))?.getTime()
+        : undefined;
+  const tHigh =
+    highTimestamp !== undefined
+      ? highTimestamp
+      : highDate
+        ? parseToLocalMidnight(highDate.replace(/\bSept\b/i, "Sep"))?.getTime()
+        : undefined;
+
+  if (
+    tLow === undefined ||
+    tHigh === undefined ||
+    !Number.isFinite(tLow) ||
+    !Number.isFinite(tHigh)
+  ) {
+    return { days: null, direction: "Low → High" };
+  }
+
+  return {
+    days: Math.round(Math.abs(tHigh - tLow) / MS_PER_DAY),
+    direction: tHigh < tLow ? "High → Low" : "Low → High",
+  };
+}
+
 export function toDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -74,9 +125,10 @@ const MAX_PARSED_DATE_CACHE_SIZE = 2000;
 /**
  * Parses any date string (YYYY-MM-DD, DD-MM-YYYY, ISO) into a Date object strictly at Noon (12:00:00.000 UTC).
  * 100% immune to timezone shifts across all browser and server environments worldwide.
+ * Returns an Invalid Date (`NaN`) for empty or unparseable input.
  */
 export function parseToLocalMidnight(dateStr: string): Date {
-  if (!dateStr) return new Date(0);
+  if (!dateStr) return new Date(NaN);
   const cachedTime = PARSED_DATE_CACHE.get(dateStr);
   if (cachedTime !== undefined) {
     return new Date(cachedTime);
@@ -85,9 +137,9 @@ export function parseToLocalMidnight(dateStr: string): Date {
   const clean = dateStr.slice(0, 10);
   const parts = clean.split(/[-/.]/).map(Number);
 
-  let year = 1970;
-  let month = 1;
-  let day = 1;
+  let year = 0;
+  let month = 0;
+  let day = 0;
 
   let result: Date;
   if (parts.length === 3 && !parts.some(isNaN)) {
@@ -101,13 +153,16 @@ export function parseToLocalMidnight(dateStr: string): Date {
       year = parts[2];
       month = parts[1];
       day = parts[0];
+    } else {
+      return new Date(NaN);
     }
     const mStr = String(month).padStart(2, "0");
     const dStr = String(day).padStart(2, "0");
     result = new Date(`${year}-${mStr}-${dStr}T12:00:00.000Z`);
+    if (isNaN(result.getTime())) return new Date(NaN);
   } else {
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return new Date(0);
+    if (isNaN(d.getTime())) return new Date(NaN);
     const yStr = d.getUTCFullYear();
     const mStr = String(d.getUTCMonth() + 1).padStart(2, "0");
     const dStr = String(d.getUTCDate()).padStart(2, "0");
@@ -341,7 +396,9 @@ export function formatHoldingDuration(
  * Returns the YYYY-MM-DD date string strictly in Indian Standard Time (Asia/Kolkata).
  * Immune to server/browser runtime timezone discrepancies.
  */
-function getIstDateKey(dateInput: Date | string | number = new Date()): string {
+export function getIstDateKey(
+  dateInput: Date | string | number = new Date()
+): string {
   const d = typeof dateInput === "object" ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat("en-CA", {

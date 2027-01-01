@@ -1,3 +1,5 @@
+import type { TransactionType } from "./transactions";
+
 export interface ParsedTransactionRow {
   date: string; // YYYY-MM-DD
   schemeName: string;
@@ -5,7 +7,7 @@ export interface ParsedTransactionRow {
   memberName: string;
   pan: string;
   transactionType: string; // raw type e.g. SIP, Purchase, Redemption
-  type: "BUY" | "SELL";
+  type: TransactionType;
   amount: number;
   units: number;
   nav: number;
@@ -20,7 +22,14 @@ export interface TransactionUploadResult {
   insertedCount: number;
   updatedCount: number;
   skippedCount: number;
+  warnings?: string[];
   error?: string;
+}
+
+export interface TransactionXlsxParseResult {
+  rows: ParsedTransactionRow[];
+  schemaWarnings: string[];
+  unrecognizedColumns: string[];
 }
 
 export interface TransactionUploadModalProps {
@@ -53,4 +62,37 @@ export interface CoinCsvParseResult {
   completeRows: number;
   skippedNonComplete: number;
   errors: string[];
+  schemaWarnings?: string[];
+  unrecognizedColumns?: string[];
 }
+
+export type TransactionColumnKey =
+  | "transactionDate"
+  | "schemeName"
+  | "folioNo"
+  | "memberName"
+  | "pan"
+  | "txnType"
+  | "amount"
+  | "units"
+  | "nav"
+  | "stampDuty"
+  | "stt";
+
+export type CoinCsvColumnKey =
+  | "status"
+  | "clientId"
+  | "isin"
+  | "schemeName"
+  | "tradeDate"
+  | "units"
+  | "nav"
+  | "amount"
+  | "folioNumber"
+  | "transactionMode"
+  | "plan"
+  | "settlementId"
+  | "orderedAt"
+  | "exchangeOrderId"
+  | "remarks"
+  | "tag";

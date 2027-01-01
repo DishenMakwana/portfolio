@@ -4,18 +4,9 @@
  */
 import { parseHistoryDate } from "./dates";
 import {
-  ZERODHA_MEMBER_SHORT_NAMES,
-  MEMBER_SHORT_NAMES,
-  ZERODHA_CLIENT_BADGE_STYLES,
   DEFAULT_ZERODHA_BADGE_STYLE,
+  ZERODHA_BADGE_PALETTE,
 } from "@/data/memberMeta";
-
-const MEMBER_DISPLAY_NAMES: Record<string, string> = {
-  "MAKWANA SHAILESH R HUF": "SHAILESH HUF",
-  "ALPESHKUMAR RAMJIBHAI MAKWANA (HUF)": "ALPESH HUF",
-  "MAKWANA ALPESHKUMAR RAMJIBHAI": "ALPESH",
-  "MAKWANA SONAL SHAILESH": "SONAL",
-};
 
 // ─── Currency Formatters ──────────────────────────────────────────────────────
 
@@ -105,6 +96,17 @@ export function formatInrCompact(val: number, showSign = false): string {
     return `${sign}₹${(abs / 1_00_00_000).toFixed(2)}\u00A0Cr`;
   if (abs >= 1_00_000) return `${sign}₹${(abs / 1_00_000).toFixed(2)}\u00A0L`;
   return `${sign}${formatCurrency(abs, 2)}`;
+}
+
+/**
+ * Formats a number as a short Indian Rupee chart axis tick (Cr / L / K).
+ * Example: 45000000 → "₹4.5 Cr" | 1200000 → "₹12 L" | 50000 → "₹50 K"
+ */
+export function formatAxisRupee(val: number): string {
+  if (val >= 10_000_000) return `₹${(val / 10_000_000).toFixed(1)} Cr`;
+  if (val >= 100_000) return `₹${(val / 100_000).toFixed(0)} L`;
+  if (val >= 1_000) return `₹${(val / 1_000).toFixed(0)} K`;
+  return `₹${val}`;
 }
 
 // ─── Percent Formatters ───────────────────────────────────────────────────────
@@ -232,6 +234,35 @@ export function formatDateDDMMYYYY(
 }
 
 /**
+ * Formats a date string or Date object strictly as DD-MM-YY.
+ * Handles UI snapshot labels like "03 Sept 2026" without timezone shift.
+ */
+export function formatDateDDMMYY(
+  date: string | Date | null | undefined
+): string {
+  if (!date) return "N/A";
+  let d: Date;
+  if (typeof date === "string") {
+    const normalized = date.trim().replace(/\bSept\b/i, "Sep");
+    const namedMatch = /^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/.exec(
+      normalized
+    );
+    d = namedMatch
+      ? new Date(`${namedMatch[1]} ${namedMatch[2]} ${namedMatch[3]} UTC`)
+      : parseHistoryDate(normalized);
+  } else {
+    d = date;
+  }
+  if (!d || isNaN(d.getTime())) {
+    return typeof date === "string" ? date : "N/A";
+  }
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const year = String(d.getUTCFullYear()).slice(-2);
+  return `${day}-${month}-${year}`;
+}
+
+/**
  * Formats a date string or Date object strictly as DD/MM/YYYY in Asia/Kolkata (IST).
  * Example: "2026-09-16" or "2026-10-02T16:08:34Z" → "16/09/2026"
  */
@@ -347,10 +378,30 @@ export function formatMetricDiff(
 
 /**
  * Returns a short display name for a member.
- * Falls back to the first word of the raw name if no override exists.
+ * Prefers an explicit DB-stored short/display name when provided,
+ * otherwise extracts a clean first token (preserving HUF suffix if present).
  */
-export function getMemberShortName(fullName: string): string {
-  return MEMBER_DISPLAY_NAMES[fullName] ?? fullName.split(" ")[0];
+export function getMemberShortName(
+  fullName: string,
+  shortNameOverride?: string | null
+): string {
+  if (shortNameOverride?.trim()) return shortNameOverride.trim();
+  const trimmed = fullName.trim();
+  if (!trimmed) return "";
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) return parts[0];
+  const isHuf = /\bHUF\b|\(HUF\)/i.test(trimmed);
+  if (isHuf) {
+    return `${parts[0]} HUF`;
+  }
+  return parts[0] || "";
+}
+
+/**
+ * Checks whether a family member is deceased based on DB accountStatus.
+ */
+export function isMemberDeceased(accountStatus?: string | null): boolean {
+  return accountStatus?.trim().toUpperCase() === "DECEASED";
 }
 
 /**
@@ -408,46 +459,39 @@ export function formatAssetDisplayName(
 }
 
 /**
- * Returns a clean short name for a Zerodha member (e.g. "Dishen", "Nency").
- * Dynamically resolves against centralized ZERODHA_MEMBER_SHORT_NAMES and MEMBER_SHORT_NAMES constants.
+ * Returns a clean short name for a Zerodha member from a DB-provided short/full name or clientId.
  */
 export function formatZerodhaMemberShortName(
-  clientIdOrName?: string | null
+  clientIdOrName?: string | null,
+  shortNameOverride?: string | null
 ): string {
+  if (shortNameOverride?.trim()) return shortNameOverride.trim();
   if (!clientIdOrName) return "";
   const raw = clientIdOrName.trim();
-  const upper = raw.toUpperCase();
-
-  // 1. Direct clientId match
-  if (ZERODHA_MEMBER_SHORT_NAMES[raw]) {
-    return ZERODHA_MEMBER_SHORT_NAMES[raw];
-  }
-  if (ZERODHA_MEMBER_SHORT_NAMES[upper]) {
-    return ZERODHA_MEMBER_SHORT_NAMES[upper];
-  }
-
-  // 2. Direct full name match
-  if (MEMBER_SHORT_NAMES[upper]) {
-    return MEMBER_SHORT_NAMES[upper];
-  }
-
-  // 3. Substring checks against configured member tokens in constants
-  for (const [key, shortName] of Object.entries(MEMBER_SHORT_NAMES)) {
-    if (upper.includes(key)) return shortName;
-  }
-  for (const [cid, shortName] of Object.entries(ZERODHA_MEMBER_SHORT_NAMES)) {
-    if (upper.includes(cid)) return shortName;
-  }
-
-  return raw;
+  if (!raw) return "";
+  const parts = raw.split(/\s+/);
+  if (parts.length === 1) return raw;
+  return parts[0] || raw;
 }
 
 /**
- * Returns the theme-aware Tailwind badge CSS classes for a given Zerodha client ID.
+ * Returns theme-aware Tailwind badge CSS classes for a given Zerodha client ID,
+ * preferring an explicit DB style override and falling back to a deterministic palette hash.
  */
-export function getZerodhaClientBadgeStyle(clientId?: string | null): string {
+export function getZerodhaClientBadgeStyle(
+  clientId?: string | null,
+  badgeStyleOverride?: string | null
+): string {
+  if (badgeStyleOverride?.trim()) return badgeStyleOverride.trim();
   if (!clientId) return DEFAULT_ZERODHA_BADGE_STYLE;
-  return ZERODHA_CLIENT_BADGE_STYLES[clientId] || DEFAULT_ZERODHA_BADGE_STYLE;
+  let hash = 0;
+  for (let i = 0; i < clientId.length; i++) {
+    hash = (hash * 31 + clientId.charCodeAt(i)) >>> 0;
+  }
+  return (
+    ZERODHA_BADGE_PALETTE[hash % ZERODHA_BADGE_PALETTE.length] ||
+    DEFAULT_ZERODHA_BADGE_STYLE
+  );
 }
 
 /**
@@ -455,17 +499,25 @@ export function getZerodhaClientBadgeStyle(clientId?: string | null): string {
  */
 export function formatZerodhaAccountName(
   clientId?: string | null,
-  memberName?: string | null
+  memberName?: string | null,
+  shortNameOverride?: string | null
 ): string {
-  const shortName = formatZerodhaMemberShortName(clientId || memberName);
+  const shortName =
+    shortNameOverride?.trim() || memberName?.trim()
+      ? formatZerodhaMemberShortName(memberName, shortNameOverride)
+      : "";
   const cleanId = (clientId || "").trim();
 
-  if (shortName && cleanId) {
+  if (
+    shortName &&
+    cleanId &&
+    shortName.toUpperCase() !== cleanId.toUpperCase()
+  ) {
     return `${shortName} (${cleanId})`;
   }
   if (shortName) return shortName;
   if (cleanId) return cleanId;
-  return memberName?.trim() || "Zerodha Account";
+  return "Zerodha Account";
 }
 
 /**
